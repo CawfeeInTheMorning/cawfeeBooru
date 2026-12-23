@@ -5,7 +5,8 @@ A Chrome extension that adds one-click, original-quality download buttons to boo
 - A Download button on the image of every post
 - A small button on every thumbnail
 - Live download percentage, and a green check on posts you already have
-- Saves every page of multi-page Pixiv posts, and turns Pixiv animations into `.webm` videos
+- On posts with several images (Pixiv, Nijie), a menu to save them all or pick just one
+- Turns Pixiv animations into `.webm` videos
 - Custom file names and optional sorting into folders (click the toolbar icon)
 
 ## Install

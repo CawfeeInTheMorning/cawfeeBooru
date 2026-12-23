@@ -32,7 +32,7 @@
   // ───────────── Site rules ─────────────
   // Each family has:
   //   link      finds the post id in a URL (used for thumbnails and for the current page)
-  //   get(id)   returns { files: [{ url, ext? }], artist, character, title, md5 }
+  //   get(id)   returns { files: [{ url, ext?, preview? }], artist, character, title, md5 }
 
   const gelbooruStyle = {
     link: /[?&]page=post&(?:.*&)?s=view&(?:.*&)?id=(\d+)/,
@@ -134,7 +134,7 @@
       }
       if (work.pageCount > 1) {
         const pages = await api(`/ajax/illust/${id}/pages`);
-        return { ...info, files: pages.map((page) => ({ url: page.urls.original })) };
+        return { ...info, files: pages.map(({ urls }) => ({ url: urls.original, preview: urls.thumb_mini })) };
       }
       return { ...info, files: [{ url: work.urls.original }] };
     },
@@ -362,47 +362,73 @@
     refreshButtons();
   }
 
-  async function download(id) {
+  const pageKey = (id, number) => `${id}_p${number}`; // remembers single images
+
+  async function remember(...keys) {
+    for (const key of keys) downloaded.add(key);
+    await chrome.storage.local.set(Object.fromEntries(keys.map((key) => [donePrefix + key, 1])));
+  }
+
+  // Runs one step of a download, showing its progress on the button and any error below.
+  async function withStatus(id, step) {
     if (status.has(id)) return; // already running
     setStatus(id, '0%');
     try {
-      const post = await site.get(id);
-      const files = post.files.filter((file) => file.url);
-      if (!files.length) {
-        throw new Error('No file link found. The post may be deleted or need you to log in.');
-      }
-      const name = fillTemplate(settings.filename, id, post) || id;
-      const folder = settings.useFolders
-        ? settings.folder.split('/').map((part) => fillTemplate(part, id, post)).filter(Boolean)
-        : [];
-
-      for (let i = 0; i < files.length; i++) {
-        const { url, ext, animation } = files[i];
-        const many = files.length > 1;
-        const page = many ? `${i + 1}/${files.length} ` : '';
-        setStatus(id, `${page}0%`);
-        await saveFile(
-          {
-            url,
-            ext: ext || extFromUrl(url),
-            animation: settings.convertPixivAnimations ? animation : undefined,
-            path: [...folder, many ? `${name}_p${i + 1}` : name].join('/'),
-          },
-          ({ progress, converting, warning }) => {
-            if (warning) toast(warning);
-            else if (converting) setStatus(id, 'Converting…');
-            else setStatus(id, page + progress);
-          }
-        );
-      }
-      downloaded.add(id);
-      await chrome.storage.local.set({ [donePrefix + id]: 1 });
+      await step();
     } catch (error) {
       console.error('[cawfeeBooru]', error);
       toast(`Post ${id}: ${error.message}`);
     } finally {
       setStatus(id, null);
     }
+  }
+
+  // Button click: save right away, or ask first if the post has several images.
+  async function download(id, button) {
+    let choices = null;
+    await withStatus(id, async () => {
+      const post = await site.get(id);
+      const files = post.files
+        .filter((file) => file.url)
+        .map((file, i) => ({ ...file, number: i + 1 }));
+      if (!files.length) {
+        throw new Error('No file link found. The post may be deleted or need you to log in.');
+      }
+      if (files.length > 1) choices = { post, files };
+      else await saveFiles(id, post, files, 1);
+    });
+    if (choices) openMenu(button, id, choices.post, choices.files);
+  }
+
+  // Saves the chosen files. `total` is how many the whole post has.
+  async function saveFiles(id, post, files, total) {
+    const name = fillTemplate(settings.filename, id, post) || id;
+    const folder = settings.useFolders
+      ? settings.folder.split('/').map((part) => fillTemplate(part, id, post)).filter(Boolean)
+      : [];
+    for (const [i, { url, ext, animation, number }] of files.entries()) {
+      const count = files.length > 1 ? `${i + 1}/${files.length} ` : '';
+      setStatus(id, `${count}0%`);
+      await saveFile(
+        {
+          url,
+          ext: ext || extFromUrl(url),
+          animation: settings.convertPixivAnimations ? animation : undefined,
+          path: [...folder, total > 1 ? `${name}_p${number}` : name].join('/'),
+        },
+        ({ progress, converting, warning }) => {
+          if (warning) toast(warning);
+          else if (converting) setStatus(id, 'Converting…');
+          else setStatus(id, count + progress);
+        }
+      );
+      if (total > 1) await remember(pageKey(id, number));
+    }
+    // The post itself only counts as downloaded once every image has been saved.
+    const complete =
+      total === 1 ||
+      Array.from({ length: total }, (_, i) => pageKey(id, i + 1)).every((key) => downloaded.has(key));
+    if (complete) await remember(id);
   }
 
   // ───────────── Buttons ─────────────
@@ -424,8 +450,36 @@
     #page { z-index: 1; padding: 12px 16px; }
     .thumb { min-width: 30px; height: 30px; padding: 0 7px; }
     .right { transform: translateX(-100%); }
+    .menu {
+      position: absolute; z-index: 2; box-sizing: border-box; width: 264px; padding: 10px;
+      border: 1px solid rgba(255,255,255,.2); border-radius: 12px; background: #1d2126; color: #fff;
+      font: 13px/1.3 system-ui, sans-serif; box-shadow: 0 8px 28px rgba(0,0,0,.5);
+      transform-origin: var(--origin); opacity: 0; transform: translateY(var(--shift)) scale(.94);
+      transition: opacity .16s ease-out, transform .2s cubic-bezier(.2,.9,.3,1.2);
+    }
+    .menu.open { opacity: 1; transform: none; }
+    .menu:not(.open) { pointer-events: none; }
+    .menu button { position: relative; box-shadow: none; }
+    .menu .all { width: 100%; padding: 11px 12px; }
+    .menu p { margin: 10px 2px 8px; color: #c3cad2; }
+    .menu .grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      max-height: 236px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+    }
+    .menu .grid button {
+      aspect-ratio: 1; padding: 0; overflow: hidden; background: #343b44; border-color: transparent;
+    }
+    .menu .grid button:hover, .menu .grid button:focus-visible { border-color: #fff; }
+    .menu .grid button:hover img { opacity: .75; }
+    .menu img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .menu span {
+      position: absolute; right: 3px; bottom: 3px; padding: 2px 5px; border-radius: 5px;
+      background: rgba(0,0,0,.72); font-size: 11px;
+    }
+    .menu .saved span { background: #23783a; }
+    @media (prefers-reduced-motion: reduce) { .menu { transition: none; } }
     #toast {
-      position: fixed; z-index: 2; right: 20px; bottom: 20px; width: max-content; max-width: 340px;
+      position: fixed; z-index: 3; right: 20px; bottom: 20px; width: max-content; max-width: 340px;
       padding: 12px 16px; border-radius: 8px; background: #8f1f1f; color: #fff;
       font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 2px 8px rgba(0,0,0,.4);
     }
@@ -440,7 +494,9 @@
     button.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      if (button.dataset.post) download(button.dataset.post);
+      const id = button.dataset.post;
+      if (menu?.button === button) closeMenu();
+      else if (id) download(id, button);
     });
     root.append(button);
     return button;
@@ -461,6 +517,105 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toastBox.hidden = true; }, 7000);
   }
+
+  // ───────────── Image picker ─────────────
+  let menu = null; // { element, button, id }
+
+  function closeMenu() {
+    if (!menu) return;
+    const { element } = menu;
+    menu = null;
+    element.classList.remove('open');
+    setTimeout(() => element.remove(), 200);
+  }
+
+  function openMenu(button, id, post, files) {
+    closeMenu();
+    // The button may have scrolled away or moved to another post during the lookup.
+    if (!button.isConnected || button.hidden || button.dataset.post !== id) return;
+    const pick = (chosen) => {
+      closeMenu();
+      withStatus(id, () => saveFiles(id, post, chosen, files.length));
+    };
+    const add = (parent, tag, className, text) => {
+      const el = document.createElement(tag);
+      el.className = className;
+      el.textContent = text;
+      if (tag === 'button') el.type = 'button';
+      parent.append(el);
+      return el;
+    };
+
+    const element = document.createElement('div');
+    element.className = 'menu';
+    element.setAttribute('role', 'dialog');
+    element.setAttribute('aria-label', 'Choose images to download');
+    const all = add(element, 'button', 'all', `⬇ Download all ${files.length} images`);
+    all.addEventListener('click', () => pick(files));
+    add(element, 'p', '', 'Or pick just one:');
+    const grid = add(element, 'div', 'grid', '');
+    for (const file of files) {
+      const saved = downloaded.has(pageKey(id, file.number));
+      const choice = add(grid, 'button', saved ? 'saved' : '', '');
+      choice.title = `Download image ${file.number}${saved ? ' (already downloaded)' : ''}`;
+      choice.setAttribute('aria-label', choice.title);
+      if (file.preview) {
+        const image = document.createElement('img');
+        image.loading = 'lazy';
+        image.alt = '';
+        image.src = file.preview;
+        choice.append(image);
+      }
+      add(choice, 'span', '', saved ? `✓ ${file.number}` : file.number);
+      choice.addEventListener('click', () => pick([file]));
+    }
+    // Keep the site's own keyboard shortcuts from reacting while the menu is in use.
+    element.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      if (event.key === 'Escape') {
+        closeMenu();
+        button.focus({ preventScroll: true });
+      }
+    });
+
+    root.append(element);
+    menu = { element, button, id };
+    placeMenu();
+    element.getBoundingClientRect(); // lets the opening animation start from the closed look
+    element.classList.add('open');
+    all.focus({ preventScroll: true });
+  }
+
+  // Keeps the menu next to its button, opening upwards if there is no room below.
+  function placeMenu() {
+    if (!menu) return;
+    const { element, button, id } = menu;
+    if (!button.isConnected || button.hidden || button.dataset.post !== id) {
+      closeMenu();
+      return;
+    }
+    const origin = host.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
+    const width = element.offsetWidth;
+    const height = element.offsetHeight;
+    const viewWidth = document.documentElement.clientWidth;
+    const alignRight = button.classList.contains('right');
+    const wanted = alignRight ? box.right - width : box.left;
+    const left = Math.max(8, Math.min(wanted, viewWidth - width - 8));
+    menu.up ??= box.bottom + 6 + height > window.innerHeight && box.top - 6 - height > 0;
+    const top = menu.up ? box.top - 6 - height : box.bottom + 6;
+    element.style.left = `${left - origin.left}px`;
+    element.style.top = `${top - origin.top}px`;
+    element.style.setProperty('--origin', `${box.left + box.width / 2 - left}px ${menu.up ? '100%' : '0'}`);
+    element.style.setProperty('--shift', menu.up ? '8px' : '-8px');
+  }
+
+  document.addEventListener('pointerdown', (event) => {
+    if (!menu) return;
+    const path = event.composedPath();
+    if (!path.includes(menu.element) && !path.includes(menu.button)) closeMenu();
+  }, true);
+  window.addEventListener('blur', closeMenu); // clicks inside embedded frames, such as ads
 
   function paint(button, idleText, doneText) {
     const id = button.dataset.post;
@@ -551,6 +706,11 @@
 
   // Line the buttons up with their images.
   function place() {
+    placeButtons();
+    placeMenu();
+  }
+
+  function placeButtons() {
     const origin = host.getBoundingClientRect();
     const viewWidth = document.documentElement.clientWidth;
     const viewHeight = window.innerHeight;
