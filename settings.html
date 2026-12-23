@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>cawfeeBooru settings</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { width: 320px; margin: 0; padding: 16px; font: 14px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 16px; margin: 0 0 14px; }
+  label { display: block; margin-bottom: 14px; }
+  input[type=text] { box-sizing: border-box; width: 100%; margin-top: 4px; padding: 7px 8px; font: 13px ui-monospace, Consolas, monospace; }
+  .check { display: flex; gap: 8px; align-items: flex-start; }
+  small { display: block; opacity: .75; }
+  code { font: 12px ui-monospace, Consolas, monospace; }
+  footer { display: flex; justify-content: space-between; align-items: center; }
+</style>
+<h1>cawfeeBooru</h1>
+<label>File name <input type="text" id="filename" spellcheck="false"></label>
+<label class="check"><input type="checkbox" id="useFolders"> <span>Sort into folders inside Downloads</span></label>
+<label>Folder <input type="text" id="folder" spellcheck="false"></label>
+<label class="check"><input type="checkbox" id="convertPixivAnimations"> <span>Save Pixiv animations as video <small>Off saves a zip of the frames.</small></span></label>
+<small>You can use <code>{site}</code> <code>{id}</code> <code>{artist}</code> <code>{character}</code> <code>{title}</code> <code>{md5}</code></small>
+<footer><button id="reset" type="button">Reset to defaults</button><span id="saved" role="status"></span></footer>
+<script src="defaults.js"></script>
+<script src="settings.js"></script>
+</html>

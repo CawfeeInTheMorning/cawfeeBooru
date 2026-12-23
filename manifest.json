@@ -1,0 +1,78 @@
+{
+  "manifest_version": 3,
+  "name": "cawfeeBooru",
+  "version": "1.1.0",
+  "description": "One-click original-quality downloads from booru sites, Pixiv, Nijie and Sankaku.",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "cawfeeBooru settings",
+    "default_popup": "settings.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.pixiv.net/*",
+        "https://rule34.xxx/*",
+        "https://danbooru.donmai.us/*",
+        "https://yande.re/*",
+        "https://konachan.com/*",
+        "https://konachan.net/*",
+        "https://www.sakugabooru.com/*",
+        "https://safebooru.org/*",
+        "https://gelbooru.com/*",
+        "https://e621.net/*",
+        "https://e926.net/*",
+        "https://e6ai.net/*",
+        "https://blep.art/*",
+        "https://nijie.info/*",
+        "https://rule34vault.com/*",
+        "https://rule34.paheal.net/*",
+        "https://rule34.us/*",
+        "https://www.sankakucomplex.com/*",
+        "https://sankaku.app/*"
+      ],
+      "js": [
+        "defaults.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "permissions": [
+    "downloads",
+    "storage",
+    "offscreen",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "https://i.pximg.net/*",
+    "https://*.rule34.xxx/*",
+    "https://*.donmai.us/*",
+    "https://*.yande.re/*",
+    "https://*.konachan.com/*",
+    "https://*.konachan.net/*",
+    "https://*.sakugabooru.com/*",
+    "https://*.safebooru.org/*",
+    "https://*.gelbooru.com/*",
+    "https://*.e621.net/*",
+    "https://*.e926.net/*",
+    "https://*.e6ai.net/*",
+    "https://*.blep.art/*",
+    "https://*.nijie.net/*",
+    "https://*.nijie.info/*",
+    "https://r34xyz.b-cdn.net/*",
+    "https://*.rule34vault.com/*",
+    "https://*.paheal-cdn.net/*",
+    "https://*.paheal.net/*",
+    "https://*.rule34.us/*",
+    "https://*.sankakucomplex.com/*"
+  ]
+}

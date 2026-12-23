@@ -1,0 +1,92 @@
+// Runs in the background: prepares the worker page and saves finished files.
+
+// File servers that only answer when the request looks like it came from the site.
+const REFERERS = {
+  'i.pximg.net': 'https://www.pixiv.net/',
+  'rule34.xxx': 'https://rule34.xxx/',
+  'donmai.us': 'https://danbooru.donmai.us/',
+  'yande.re': 'https://yande.re/',
+  'konachan.com': 'https://konachan.com/',
+  'konachan.net': 'https://konachan.net/',
+  'sakugabooru.com': 'https://www.sakugabooru.com/',
+  'safebooru.org': 'https://safebooru.org/',
+  'gelbooru.com': 'https://gelbooru.com/',
+  'e621.net': 'https://e621.net/',
+  'e926.net': 'https://e926.net/',
+  'e6ai.net': 'https://e6ai.net/',
+  'blep.art': 'https://blep.art/',
+  'nijie.net': 'https://nijie.info/',
+  'nijie.info': 'https://nijie.info/',
+  'r34xyz.b-cdn.net': 'https://rule34vault.com/',
+  'paheal-cdn.net': 'https://rule34.paheal.net/',
+  'rule34.us': 'https://rule34.us/',
+  'sankakucomplex.com': 'https://www.sankakucomplex.com/',
+};
+
+async function setReferers() {
+  const existing = await chrome.declarativeNetRequest.getSessionRules();
+  await chrome.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: existing.map((rule) => rule.id),
+    addRules: Object.entries(REFERERS).map(([domain, value], i) => ({
+      id: i + 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [{ header: 'Referer', operation: 'set', value }],
+      },
+      condition: {
+        requestDomains: [domain],
+        initiatorDomains: [chrome.runtime.id], // only this extension's own requests
+        resourceTypes: ['xmlhttprequest'],
+      },
+    })),
+  });
+}
+
+async function openWorker() {
+  await setReferers();
+  const open = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
+  if (open.length) return;
+  await chrome.offscreen.createDocument({
+    url: 'worker.html',
+    reasons: ['BLOBS'],
+    justification: 'Fetch image files and convert Pixiv animations before saving them.',
+  });
+}
+let opening = null;
+function prepare() {
+  opening ||= openWorker().finally(() => { opening = null; });
+  return opening;
+}
+
+// Saves a file and waits until it is fully written.
+function save(url, filename) {
+  return new Promise((resolve, reject) => {
+    let id = null;
+    const check = async () => {
+      if (id === null) return;
+      const [item] = await chrome.downloads.search({ id });
+      if (!item || item.state === 'in_progress') return;
+      chrome.downloads.onChanged.removeListener(check);
+      if (item.state === 'complete') resolve();
+      else reject(new Error(`Chrome could not save the file (${item.error}).`));
+    };
+    chrome.downloads.onChanged.addListener(check);
+    chrome.downloads.download({ url, filename, conflictAction: 'uniquify', saveAs: false }).then(
+      (newId) => { id = newId; check(); },
+      (error) => {
+        chrome.downloads.onChanged.removeListener(check);
+        reject(error);
+      }
+    );
+  });
+}
+
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  const task =
+    message.type === 'prepare' ? prepare()
+      : message.type === 'save' && !sender.tab ? save(message.url, message.filename)
+        : null;
+  if (!task) return false;
+  task.then(() => reply({ ok: true }), (error) => reply({ error: error.message }));
+  return true; // reply comes later
+});

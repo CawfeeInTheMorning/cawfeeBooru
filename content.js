@@ -1,0 +1,620 @@
+// Site lookup rules are based on "Pixiv Downloader" by ruaruarua (MIT),
+// https://greasyfork.org/scripts/432150
+
+(async () => {
+  'use strict';
+
+  // ───────────── Small helpers ─────────────
+  const MEDIA_URL = /\.(jpe?g|png|gif|webp|avif|mp4|webm|swf|zip)(?=$|\?)/i;
+
+  const extFromUrl = (url) => (MEDIA_URL.exec(url) || [])[1]?.toLowerCase();
+  const underscore = (s) => s.trim().replace(/\s+/g, '_');
+  const texts = (doc, selector) =>
+    [...doc.querySelectorAll(selector)].map((el) => underscore(el.textContent)).filter(Boolean);
+
+  async function request(url, options) {
+    const res = await fetch(url, options);
+    if (!res.ok) {
+      throw new Error(
+        res.status === 403 || res.status === 503
+          ? 'The site blocked the request. Refresh the page and try again.'
+          : res.status === 429
+            ? 'Too many requests. Wait a moment and try again.'
+            : `The site returned error ${res.status}.`
+      );
+    }
+    return res;
+  }
+  const getJSON = async (url, options) => (await request(url, options)).json();
+  const getDoc = async (url) =>
+    new DOMParser().parseFromString(await (await request(url)).text(), 'text/html');
+
+  // ───────────── Site rules ─────────────
+  // Each family has:
+  //   link      finds the post id in a URL (used for thumbnails and for the current page)
+  //   get(id)   returns { files: [{ url, ext? }], artist, character, title, md5 }
+
+  const gelbooruStyle = {
+    link: /[?&]page=post&(?:.*&)?s=view&(?:.*&)?id=(\d+)/,
+    async get(id) {
+      const doc = await getDoc(`/index.php?page=post&s=view&id=${id}`);
+      const original = [...doc.querySelectorAll('a[href]')].find(
+        (a) => /original image/i.test(a.textContent) && MEDIA_URL.test(a.href)
+      );
+      const url =
+        original?.href ||
+        doc.querySelector('video source[src]')?.src ||
+        doc.querySelector('meta[property="og:image"]')?.content;
+      const tags = (type) => texts(doc, `li.tag-type-${type} a[href*="page=post"]`);
+      return { files: [{ url }], artist: tags('artist'), character: tags('character') };
+    },
+  };
+
+  const danbooru = {
+    link: /\/posts\/(\d+)/,
+    async get(id) {
+      const post = await getJSON(`/posts/${id}.json`);
+      return {
+        files: [{ url: post.file_url, ext: post.file_ext }],
+        artist: post.tag_string_artist?.split(' '),
+        character: post.tag_string_character?.split(' '),
+        md5: post.md5,
+      };
+    },
+  };
+
+  const moebooru = {
+    link: /\/post\/show\/(\d+)/,
+    async get(id) {
+      const data = await getJSON(`/post.json?api_version=2&include_tags=1&tags=id:${id}`);
+      const post = data.posts?.[0];
+      const tags = (type) =>
+        Object.keys(data.tags || {}).filter((name) => data.tags[name] === type);
+      return {
+        files: [{ url: post?.file_url, ext: post?.file_ext }],
+        artist: tags('artist'),
+        character: tags('character'),
+        md5: post?.md5,
+      };
+    },
+  };
+
+  const e621 = {
+    link: /\/posts\/(\d+)/,
+    async get(id) {
+      const data = await getJSON(`/posts/${id}.json`);
+      const post = data.post || data;
+
+      // Older layout: tags are already grouped by type.
+      if (post.file) {
+        return {
+          files: [{ url: post.file.url, ext: post.file.ext }],
+          artist: post.tags.artist || post.tags.director,
+          character: post.tags.character,
+          md5: post.file.md5,
+        };
+      }
+
+      // Current layout: tags are a flat list, so ask the site which are artists/characters.
+      const lookUp = async (category) => {
+        const params = new URLSearchParams({
+          'search[name]': post.tags.join(','),
+          'search[category]': category,
+          limit: '100',
+        });
+        const found = await getJSON(`/tags.json?${params}`);
+        return Array.isArray(found) ? found.map((tag) => tag.name) : [];
+      };
+      // Names are nice to have; never fail a download because of them.
+      const [artist, character] = await Promise.all(
+        ['1', '4'].map((category) => lookUp(category).catch(() => []))
+      );
+      return {
+        files: [{ url: post.files?.original?.url, ext: post.files?.meta?.ext }],
+        artist,
+        character,
+        md5: post.files?.meta?.md5,
+      };
+    },
+  };
+
+  const pixiv = {
+    link: /\/artworks\/(\d+)/,
+    async get(id) {
+      const api = async (path) => {
+        const data = await getJSON(path);
+        if (data.error) throw new Error(data.message || 'Pixiv returned an error.');
+        return data.body;
+      };
+      const work = await api(`/ajax/illust/${id}`);
+      const info = { artist: [work.userName], title: work.title };
+      if (work.illustType === 2) {
+        const animation = await api(`/ajax/illust/${id}/ugoira_meta`);
+        return { ...info, files: [{ url: animation.originalSrc, ext: 'zip', animation }] };
+      }
+      if (work.pageCount > 1) {
+        const pages = await api(`/ajax/illust/${id}/pages`);
+        return { ...info, files: pages.map((page) => ({ url: page.urls.original })) };
+      }
+      return { ...info, files: [{ url: work.urls.original }] };
+    },
+  };
+
+  const nijie = {
+    link: /\/view(?:_popup)?\.php\?(?:.*&)?id=(\d+)/,
+    async get(id) {
+      const view = await getDoc(`/view.php?id=${id}`);
+      const [title, artist] = (
+        view.querySelector('meta[property="og:title"]')?.content || ''
+      ).split(' | ');
+      let media = [];
+      if (view.querySelector('a[href*="#diff_"], #dojin_left')) {
+        const popup = await getDoc(`/view_popup.php?id=${id}`);
+        media = [
+          ...popup.querySelectorAll('#img_filter img[src*="pic.nijie.net"], #img_filter video'),
+        ];
+      }
+      if (!media.length) {
+        const main = view.querySelector(
+          '#img_filter :is(img, video), p.image img, #gallery_new img#view_img'
+        );
+        if (main) media = [main];
+      }
+      return { files: media.map((el) => ({ url: el.src })), artist: [artist], title };
+    },
+  };
+
+  const rule34vault = {
+    link: /\/post\/(\d+)/,
+    async get(id) {
+      const post = await getJSON(`/api/v2/post/${id}`);
+      const tags = (type) =>
+        (post.tags || []).filter((t) => t.type === type).map((t) => underscore(t.value));
+      const ext = post.type === 0 ? 'jpg' : 'mp4';
+      const folder = Math.floor(post.id / 1000);
+      return {
+        files: [
+          { url: `https://r34xyz.b-cdn.net/posts/${folder}/${post.id}/${post.id}.${ext}`, ext },
+        ],
+        artist: tags(8),
+        character: tags(4),
+      };
+    },
+  };
+
+  const paheal = {
+    link: /\/post\/view\/(\d+)/,
+    async get(id) {
+      const doc = await getDoc(`/post/view/${id}`);
+      const media = doc.querySelector('#main_image');
+      const source = media?.querySelector('source') || media;
+      const mime = media?.dataset.mime || source?.getAttribute('type');
+      // This site does not separate artist tags from the others.
+      return { files: [{ url: source?.src, ext: mime?.split('/')[1]?.replace('jpeg', 'jpg') }] };
+    },
+  };
+
+  const rule34us = {
+    link: /[?&]r=posts\/view&(?:.*&)?id=(\d+)/,
+    async get(id) {
+      const doc = await getDoc(`/index.php?r=posts/view&id=${id}`);
+      const original = [...doc.querySelectorAll('a[href]')].find(
+        (a) => a.textContent.trim() === 'Original' && MEDIA_URL.test(a.href)
+      );
+      const media = doc.querySelector('.content_push > :is(video, img[width])');
+      const url = original?.href || media?.querySelector('source')?.src || media?.src;
+      return {
+        files: [{ url }],
+        artist: texts(doc, 'ul.tag-list-left .artist-tag > a'),
+        character: texts(doc, 'ul.tag-list-left .character-tag > a[href*="posts/index"]'),
+      };
+    },
+  };
+
+  const sankaku = {
+    link: /\/posts\/([a-zA-Z0-9]+)/,
+    async get(id) {
+      const token = /(?:^|;\s*)accessToken=([^;]+)/.exec(document.cookie)?.[1];
+      const headers = {
+        accept: 'application/vnd.sankaku.api+json;v=2',
+        'api-version': '2',
+        platform: 'web-app',
+        ...(token && { authorization: `Bearer ${token}` }),
+      };
+      const api = (path) => getJSON(`https://sankakuapi.com${path}`, { headers });
+      const allTags = async () => {
+        const tags = [];
+        for (let page = 1; page <= 10; page++) {
+          const batch = await api(`/posts/${id}/tags?lang=en&page=${page}&limit=100`);
+          tags.push(...batch.data);
+          if (!batch.data.length || tags.length >= batch.total) break;
+        }
+        return tags;
+      };
+      const [posts, link, tags] = await Promise.all([
+        api(`/v2/posts?lang=en&page=1&limit=1&tags=id_range:${id}`),
+        api(`/posts/${id}/fu?lang=en`).catch(() => null),
+        allTags().catch(() => []),
+      ]);
+      const post = posts[0];
+      const names = (type) => tags.filter((t) => t.type === type).map((t) => t.tagName);
+      return {
+        files: [{ url: link?.data?.file_url || post?.file_url, ext: post?.file_ext }],
+        artist: names(1),
+        character: names(4),
+        md5: post?.md5,
+      };
+    },
+  };
+
+  const SITES = {
+    'www.pixiv.net': ['pixiv', pixiv],
+    'rule34.xxx': ['rule34', gelbooruStyle],
+    'safebooru.org': ['safebooru', gelbooruStyle],
+    'gelbooru.com': ['gelbooru', gelbooruStyle],
+    'danbooru.donmai.us': ['danbooru', danbooru],
+    'yande.re': ['yande.re', moebooru],
+    'konachan.com': ['konachan', moebooru],
+    'konachan.net': ['konachan', moebooru],
+    'www.sakugabooru.com': ['sakugabooru', moebooru],
+    'e621.net': ['e621', e621],
+    'e926.net': ['e926', e621],
+    'e6ai.net': ['e6ai', e621],
+    'blep.art': ['blep', e621],
+    'nijie.info': ['nijie', nijie],
+    'rule34vault.com': ['rule34vault', rule34vault],
+    'rule34.paheal.net': ['paheal', paheal],
+    'rule34.us': ['rule34us', rule34us],
+    'www.sankakucomplex.com': ['sankaku', sankaku],
+    'sankaku.app': ['sankaku', sankaku],
+  };
+  const [siteName, site] = SITES[location.hostname] || [];
+  if (!site) return;
+
+  function postIdFrom(href) {
+    let url;
+    try {
+      url = new URL(href, location.href);
+    } catch {
+      return null;
+    }
+    if (url.hostname !== location.hostname) return null;
+    // Some links write the query as r=posts%2Fview
+    const path = url.pathname + url.search.replace(/%2F/gi, '/');
+    return site.link.exec(path)?.[1] || null;
+  }
+
+  // ───────────── Fetching and saving ─────────────
+  // Hands one file to the extension's worker page, which fetches and saves it.
+  async function saveFile(job, onUpdate) {
+    if (!chrome.runtime?.id) {
+      throw new Error('The extension was updated. Refresh this page and try again.');
+    }
+    const ready = await chrome.runtime.sendMessage({ type: 'prepare' });
+    if (ready?.error) throw new Error(ready.error);
+    return new Promise((resolve, reject) => {
+      const port = chrome.runtime.connect({ name: 'file' });
+      port.onMessage.addListener((message) => {
+        if (message.done) resolve();
+        else if (message.error) reject(new Error(message.error));
+        else {
+          onUpdate(message);
+          return;
+        }
+        port.disconnect();
+      });
+      port.onDisconnect.addListener(() => reject(new Error('The download was interrupted.')));
+      port.postMessage(job);
+    });
+  }
+
+  function cleanName(value) {
+    return String(value)
+      .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, '')
+      .replace(/[\\/:*?"<>|~]/g, '_')
+      .replace(/^[\s.]+|[\s.]+$/g, '');
+  }
+
+  function fillTemplate(template, id, post) {
+    const list = (value) => {
+      const names = (value || []).filter(Boolean);
+      return names.length > 3 ? `${names.slice(0, 3).join(',')}+${names.length - 3}` : names.join(',');
+    };
+    const values = {
+      site: siteName,
+      id,
+      artist: list(post.artist) || 'unknown_artist',
+      character: list(post.character),
+      title: post.title,
+      md5: post.md5,
+    };
+    const filled = template
+      .replace(/\{(\w+)\}/g, (_, key) => cleanName(values[key] || '').slice(0, 80))
+      .replace(/_{2,}/g, '_')
+      .replace(/_+$/, '');
+    return cleanName(filled);
+  }
+
+  // ───────────── Download flow ─────────────
+  // Posts already downloaded, remembered between visits.
+  const donePrefix = `done:${siteName}:`;
+  const stored = await chrome.storage.local.get(null);
+  const downloaded = new Set(
+    Object.keys(stored).filter((k) => k.startsWith(donePrefix)).map((k) => k.slice(donePrefix.length))
+  );
+  const settings = { ...DEFAULT_SETTINGS, ...stored.settings };
+  chrome.storage.onChanged.addListener((changes) => {
+    if (changes.settings) Object.assign(settings, DEFAULT_SETTINGS, changes.settings.newValue);
+    for (const [key, { newValue }] of Object.entries(changes)) {
+      if (!key.startsWith(donePrefix)) continue;
+      const id = key.slice(donePrefix.length);
+      if (newValue) downloaded.add(id);
+      else downloaded.delete(id);
+    }
+    refreshButtons();
+  });
+
+  const status = new Map(); // post id -> text currently shown on its button
+
+  function setStatus(id, text) {
+    if (text === null) status.delete(id);
+    else status.set(id, text);
+    refreshButtons();
+  }
+
+  async function download(id) {
+    if (status.has(id)) return; // already running
+    setStatus(id, '0%');
+    try {
+      const post = await site.get(id);
+      const files = post.files.filter((file) => file.url);
+      if (!files.length) {
+        throw new Error('No file link found. The post may be deleted or need you to log in.');
+      }
+      const name = fillTemplate(settings.filename, id, post) || id;
+      const folder = settings.useFolders
+        ? settings.folder.split('/').map((part) => fillTemplate(part, id, post)).filter(Boolean)
+        : [];
+
+      for (let i = 0; i < files.length; i++) {
+        const { url, ext, animation } = files[i];
+        const many = files.length > 1;
+        const page = many ? `${i + 1}/${files.length} ` : '';
+        setStatus(id, `${page}0%`);
+        await saveFile(
+          {
+            url,
+            ext: ext || extFromUrl(url),
+            animation: settings.convertPixivAnimations ? animation : undefined,
+            path: [...folder, many ? `${name}_p${i + 1}` : name].join('/'),
+          },
+          ({ progress, converting, warning }) => {
+            if (warning) toast(warning);
+            else if (converting) setStatus(id, 'Converting…');
+            else setStatus(id, page + progress);
+          }
+        );
+      }
+      downloaded.add(id);
+      await chrome.storage.local.set({ [donePrefix + id]: 1 });
+    } catch (error) {
+      console.error('[cawfeeBooru]', error);
+      toast(`Post ${id}: ${error.message}`);
+    } finally {
+      setStatus(id, null);
+    }
+  }
+
+  // ───────────── Buttons ─────────────
+  const host = document.createElement('div');
+  const root = host.attachShadow({ mode: 'open' });
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(`
+    :host { all: initial; position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647; }
+    button {
+      position: absolute; box-sizing: border-box; cursor: pointer; white-space: nowrap;
+      border: 1px solid rgba(255,255,255,.55); border-radius: 8px;
+      background: #1769c2; color: #fff; font: 600 14px/1 system-ui, sans-serif;
+      box-shadow: 0 2px 8px rgba(0,0,0,.4);
+    }
+    button:hover { background: #0f56a5; }
+    button.done { background: #23783a; }
+    button.busy { background: #555; cursor: progress; }
+    button[hidden] { display: none; }
+    #page { z-index: 1; padding: 12px 16px; }
+    .thumb { min-width: 30px; height: 30px; padding: 0 7px; }
+    .right { transform: translateX(-100%); }
+    #toast {
+      position: fixed; z-index: 2; right: 20px; bottom: 20px; width: max-content; max-width: 340px;
+      padding: 12px 16px; border-radius: 8px; background: #8f1f1f; color: #fff;
+      font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 2px 8px rgba(0,0,0,.4);
+    }
+    #toast[hidden] { display: none; }
+  `);
+  root.adoptedStyleSheets = [sheet];
+
+  function makeButton() {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.hidden = true;
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (button.dataset.post) download(button.dataset.post);
+    });
+    root.append(button);
+    return button;
+  }
+  const pageButton = makeButton();
+  pageButton.id = 'page';
+  pageButton.className = 'right';
+  const toastBox = document.createElement('div');
+  toastBox.id = 'toast';
+  toastBox.hidden = true;
+  toastBox.setAttribute('role', 'alert');
+  root.append(toastBox);
+
+  let toastTimer;
+  function toast(message) {
+    toastBox.textContent = message;
+    toastBox.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastBox.hidden = true; }, 7000);
+  }
+
+  function paint(button, idleText, doneText) {
+    const id = button.dataset.post;
+    if (!id) return;
+    const busy = status.get(id);
+    const done = !busy && downloaded.has(id);
+    button.classList.toggle('busy', Boolean(busy));
+    button.classList.toggle('done', done);
+    button.textContent = busy || (done ? doneText : idleText);
+    button.title = done ? 'Already downloaded. Click to download again.' : 'Download original';
+  }
+
+  // Pixiv shows its page count in the top right of thumbnails, so use the left there.
+  const thumbsOnLeft = siteName === 'pixiv';
+  const thumbs = new Map(); // thumbnail element -> { link, button }
+  let mainMedia = null;
+
+  function refreshButtons() {
+    paint(pageButton, '⬇ Download', '✓ Downloaded');
+    for (const { button } of thumbs.values()) paint(button, '⬇', '✓');
+  }
+
+  const MAIN_MEDIA = [
+    '#gelcomVideoContainer', '#gelcomVideoPlayer', '#image', '#main_image',
+    '#image-container :is(img, video)', 'section.image-container :is(img, video)',
+    '.content_push > :is(video, img[width])',
+    '#img_filter :is(img[src*="pic.nijie.net"], video)', '#view_img',
+  ].join(',');
+
+  // The post's own image: a known spot if the site has one, otherwise the first
+  // big picture or video that is not a link to a different post.
+  function findMainMedia(pageId) {
+    const area = (el) => {
+      const { width, height } = el.getBoundingClientRect();
+      return width >= 60 && height >= 60 ? width * height : 0;
+    };
+    const known = [...document.querySelectorAll(MAIN_MEDIA)].find(area);
+    if (known) return known;
+    const big = [...document.querySelectorAll('img, video, canvas')].filter((el) => {
+      const link = el.closest('a[href]');
+      const linkedId = link && postIdFrom(link.href);
+      return area(el) >= 40000 && (!linkedId || linkedId === pageId);
+    });
+    const largest = Math.max(0, ...big.map(area));
+    return big.find((el) => area(el) >= largest / 2) || null;
+  }
+
+  // Look for new or removed images.
+  function scan() {
+    if (!host.isConnected) document.documentElement.append(host);
+    const pageId = postIdFrom(location.href);
+    pageButton.dataset.post = pageId || '';
+    mainMedia = pageId ? findMainMedia(pageId) : null;
+
+    const found = new Set();
+    for (const link of document.querySelectorAll('a[href]')) {
+      const id = postIdFrom(link.href);
+      if (!id || id === pageId) continue;
+      const image =
+        link.querySelector('img, video, canvas') || (link.textContent.trim() ? null : link);
+      if (!image) continue; // plain text link
+      found.add(image);
+      let thumb = thumbs.get(image);
+      if (!thumb) {
+        thumb = { button: makeButton() };
+        thumb.button.className = thumbsOnLeft ? 'thumb' : 'thumb right';
+        thumbs.set(image, thumb);
+      }
+      thumb.link = link;
+      thumb.button.dataset.post = id;
+    }
+    for (const [image, { button }] of thumbs) {
+      if (!found.has(image)) {
+        button.remove();
+        thumbs.delete(image);
+      }
+    }
+    refreshButtons();
+    place();
+  }
+
+  // True when the thumbnail's corner can really be seen, i.e. it is not cut off
+  // by a carousel or covered by a menu or popup.
+  function cornerVisible(link, x, y) {
+    const top = document.elementsFromPoint(x, y).find((el) => el !== host);
+    return Boolean(top) && (link.contains(top) || Boolean(link.parentElement?.contains(top)));
+  }
+
+  // Line the buttons up with their images.
+  function place() {
+    const origin = host.getBoundingClientRect();
+    const viewWidth = document.documentElement.clientWidth;
+    const viewHeight = window.innerHeight;
+    const moves = [];
+
+    for (const [image, { link, button }] of thumbs) {
+      const box = image.getBoundingClientRect();
+      const x = thumbsOnLeft ? box.left + 4 : box.right - 4;
+      const y = box.top + 4;
+      const visible =
+        box.width >= 40 && box.height >= 40 && box.bottom > 0 && box.top < viewHeight &&
+        cornerVisible(link, thumbsOnLeft ? x + 12 : x - 12, Math.min(Math.max(y + 12, 1), viewHeight - 1));
+      moves.push([button, visible, x - origin.left, y - origin.top]);
+    }
+    for (const [button, visible, x, y] of moves) {
+      button.hidden = !visible;
+      button.style.left = `${x}px`;
+      button.style.top = `${y}px`;
+    }
+
+    pageButton.hidden = !pageButton.dataset.post;
+    if (pageButton.hidden) return;
+    const box = mainMedia?.isConnected ? mainMedia.getBoundingClientRect() : null;
+    if (!box || !box.width) {
+      // No image found (yet): fall back to the corner of the window.
+      pageButton.style.position = 'fixed';
+      pageButton.style.left = `${viewWidth - 20}px`;
+      pageButton.style.top = '70px';
+      return;
+    }
+    const x = Math.min(box.right, viewWidth) - 8;
+    if (box.top >= 0) {
+      pageButton.style.position = 'absolute';
+      pageButton.style.left = `${x - origin.left}px`;
+      pageButton.style.top = `${box.top + 8 - origin.top}px`;
+    } else {
+      // Scrolled partway down a tall image: stay in view until the image ends.
+      pageButton.style.position = 'fixed';
+      pageButton.style.left = `${x}px`;
+      pageButton.style.top = `${Math.min(8, box.bottom - pageButton.offsetHeight - 8)}px`;
+    }
+  }
+
+  let placeQueued = false;
+  function queuePlace() {
+    if (placeQueued) return;
+    placeQueued = true;
+    requestAnimationFrame(() => {
+      placeQueued = false;
+      place();
+    });
+  }
+  let scanTimer = 0;
+  function queueScan() {
+    scanTimer ||= setTimeout(() => {
+      scanTimer = 0;
+      scan();
+    }, 150);
+  }
+
+  scan();
+  new MutationObserver(queueScan).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('load', queueScan, true); // images finishing loading
+  document.addEventListener('scroll', queuePlace, { capture: true, passive: true });
+  window.addEventListener('resize', queuePlace);
+  setInterval(scan, 1000); // catches address changes and late layout shifts
+})();
