@@ -394,10 +394,10 @@
       if (!files.length) {
         throw new Error('No file link found. The post may be deleted or need you to log in.');
       }
-      if (files.length > 1) choices = { post, files };
+      if (files.length > 1) choices = { post, files, look: lookOf(button) };
       else await saveFiles(id, post, files, 1);
     });
-    if (choices) openMenu(button, id, choices.post, choices.files);
+    if (choices) openMenu(button, id, choices);
   }
 
   // Saves the chosen files. `total` is how many the whole post has.
@@ -447,20 +447,31 @@
     button.done { background: #23783a; }
     button.busy { background: #555; cursor: progress; }
     button[hidden] { display: none; }
-    #page { z-index: 1; padding: 12px 16px; }
+    #page { z-index: 1; min-width: 112px; padding: 12px 16px; }
     .thumb { min-width: 30px; height: 30px; padding: 0 7px; }
     .right { transform: translateX(-100%); }
+    /* While its menu is open, the button has turned into the menu. */
+    button.anchor { visibility: hidden; }
     .menu {
-      position: absolute; z-index: 2; box-sizing: border-box; width: 264px; padding: 10px;
+      position: absolute; z-index: 2; box-sizing: border-box; width: 264px; overflow: hidden;
       border: 1px solid rgba(255,255,255,.2); border-radius: 12px; background: #1d2126; color: #fff;
       font: 13px/1.3 system-ui, sans-serif; box-shadow: 0 8px 28px rgba(0,0,0,.5);
-      transform-origin: var(--origin); opacity: 0; transform: translateY(var(--shift)) scale(.94);
-      transition: opacity .16s ease-out, transform .2s cubic-bezier(.2,.9,.3,1.2);
     }
-    .menu.open { opacity: 1; transform: none; }
-    .menu:not(.open) { pointer-events: none; }
+    .menu.closing { pointer-events: none; }
+    /* Centred, so the text stays in the middle while the menu stretches. */
+    .menu .content {
+      position: absolute; top: 0; left: 50%; margin-left: -131px;
+      box-sizing: border-box; width: 262px; padding: 10px;
+    }
+    .menu .label {
+      position: absolute; left: 50%; width: 262px; opacity: 0; pointer-events: none;
+      text-align: center; white-space: nowrap; font: 600 14px/20px system-ui, sans-serif;
+    }
     .menu button { position: relative; box-shadow: none; }
-    .menu .all { width: 100%; padding: 11px 12px; }
+    .menu .top { display: flex; gap: 6px; }
+    .menu .all { flex: 1; padding: 11px 6px; }
+    .menu .close { flex: none; width: 38px; padding: 0; background: #343b44; border-color: transparent; }
+    .menu .close:hover { background: #4a535e; }
     .menu p { margin: 10px 2px 8px; color: #c3cad2; }
     .menu .grid {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
@@ -477,9 +488,8 @@
       background: rgba(0,0,0,.72); font-size: 11px;
     }
     .menu .saved span { background: #23783a; }
-    @media (prefers-reduced-motion: reduce) { .menu { transition: none; } }
     #toast {
-      position: fixed; z-index: 3; right: 20px; bottom: 20px; width: max-content; max-width: 340px;
+      position: fixed; z-index: 4; right: 20px; bottom: 20px; width: max-content; max-width: 340px;
       padding: 12px 16px; border-radius: 8px; background: #8f1f1f; color: #fff;
       font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 2px 8px rgba(0,0,0,.4);
     }
@@ -495,8 +505,7 @@
       event.preventDefault();
       event.stopPropagation();
       const id = button.dataset.post;
-      if (menu?.button === button) closeMenu();
-      else if (id) download(id, button);
+      if (id) download(id, button);
     });
     root.append(button);
     return button;
@@ -519,23 +528,94 @@
   }
 
   // ───────────── Image picker ─────────────
-  let menu = null; // { element, button, id }
+  // The button itself turns into the menu: it stretches to the menu's size while its
+  // text swaps to "Download all". Closing plays the same thing backwards.
+  let menu = null; // { element, content, label, all, button, id, width, height, up }
+  const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // What a button looks like right now.
+  function lookOf(button) {
+    const { width, height } = button.getBoundingClientRect();
+    return { text: button.textContent, width, height, color: getComputedStyle(button).backgroundColor };
+  }
+
+  // The menu squeezed into the exact shape, place and colour of its button.
+  function buttonShape({ element, button }, look) {
+    const box = button.getBoundingClientRect();
+    const origin = host.getBoundingClientRect();
+    const left = button.classList.contains('right') ? box.right - look.width : box.left;
+    const x = left - origin.left - parseFloat(element.style.left);
+    const y = box.top - origin.top - parseFloat(element.style.top);
+    return {
+      transform: `translate(${x}px, ${y}px)`,
+      width: `${look.width}px`,
+      height: `${look.height}px`,
+      borderRadius: '8px',
+      borderColor: 'rgba(255, 255, 255, .55)',
+      backgroundColor: look.color,
+      boxShadow: '0 2px 8px rgba(0, 0, 0, .4)',
+    };
+  }
+
+  // How far "Download all" sits from the middle of the menu, because of the X beside it.
+  const offCentre = ({ all, content }) =>
+    all.offsetLeft + all.offsetWidth / 2 - content.offsetWidth / 2;
+
+  // Moves "Download all" to the middle of the button's shape, where the button's text is.
+  function textShift(parts, look) {
+    const middle = parts.all.offsetTop + parts.all.offsetHeight / 2;
+    return { transform: `translate(${-offCentre(parts)}px, ${look.height / 2 - 1 - middle}px)` };
+  }
+
+  function animateOpen(opening, look) {
+    const { element, content, label } = opening;
+    if (lessMotion.matches) {
+      element.animate([{ opacity: 0 }, {}], 150);
+      return;
+    }
+    const stretch = { duration: 450, easing: 'cubic-bezier(.5, .05, .2, 1)' };
+    label.textContent = look.text;
+    element.animate([buttonShape(opening, look), {}], stretch);
+    // Both texts travel together while one fades into the other.
+    for (const text of [label, content]) text.animate([textShift(opening, look), {}], stretch);
+    label.animate([{ opacity: 1 }, { opacity: 0 }], 140);
+    content.animate([{ opacity: 0 }, {}], { duration: 220, delay: 120, fill: 'backwards' });
+  }
 
   function closeMenu() {
     if (!menu) return;
-    const { element } = menu;
+    const closing = menu;
+    const { element, content, label, button } = closing;
     menu = null;
-    element.classList.remove('open');
-    setTimeout(() => element.remove(), 200);
+    element.classList.add('closing');
+    const finish = () => {
+      const focused = element.contains(root.activeElement);
+      element.remove();
+      if (menu?.button === button) return;
+      button.classList.remove('anchor');
+      if (focused) button.focus({ preventScroll: true });
+    };
+    if (lessMotion.matches || !button.isConnected || button.hidden) {
+      element.animate([{ opacity: 0 }], { duration: 150, fill: 'forwards' }).onfinish = finish;
+      return;
+    }
+    const look = lookOf(button);
+    const shrink = { duration: 320, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' };
+    label.textContent = look.text;
+    for (const text of [label, content]) text.animate([textShift(closing, look)], shrink);
+    content.animate([{ opacity: 0 }], { duration: 150, fill: 'forwards' });
+    label.animate([{ opacity: 1 }], { duration: 170, delay: 110, fill: 'forwards' });
+    element.animate([buttonShape(closing, look)], shrink).onfinish = finish;
   }
 
-  function openMenu(button, id, post, files) {
+  function openMenu(button, id, { post, files, look }) {
     closeMenu();
     // The button may have scrolled away or moved to another post during the lookup.
     if (!button.isConnected || button.hidden || button.dataset.post !== id) return;
     const pick = (chosen) => {
-      closeMenu();
+      // Start first, so the menu shrinks into a button that already shows the progress.
       withStatus(id, () => saveFiles(id, post, chosen, files.length));
+      closeMenu();
     };
     const add = (parent, tag, className, text) => {
       const el = document.createElement(tag);
@@ -550,10 +630,16 @@
     element.className = 'menu';
     element.setAttribute('role', 'dialog');
     element.setAttribute('aria-label', 'Choose images to download');
-    const all = add(element, 'button', 'all', `⬇ Download all ${files.length} images`);
+    const content = add(element, 'div', 'content', '');
+    const top = add(content, 'div', 'top', '');
+    const close = add(top, 'button', 'close', '✕');
+    close.title = 'Close';
+    close.setAttribute('aria-label', 'Close');
+    close.addEventListener('click', closeMenu);
+    const all = add(top, 'button', 'all', `⬇ Download all ${files.length} images`);
     all.addEventListener('click', () => pick(files));
-    add(element, 'p', '', 'Or pick just one:');
-    const grid = add(element, 'div', 'grid', '');
+    add(content, 'p', '', 'Or pick just one:');
+    const grid = add(content, 'div', 'grid', '');
     for (const file of files) {
       const saved = downloaded.has(pageKey(id, file.number));
       const choice = add(grid, 'button', saved ? 'saved' : '', '');
@@ -574,46 +660,49 @@
       event.stopPropagation();
       if (event.key === 'Escape') {
         closeMenu();
-        button.focus({ preventScroll: true });
       }
     });
 
+    const label = add(element, 'div', 'label', '');
+    label.setAttribute('aria-hidden', 'true');
+
     root.append(element);
-    menu = { element, button, id };
+    // Measured once: the size changes while it animates.
+    const height = content.offsetHeight + 2;
+    element.style.height = `${height}px`;
+    label.style.top = `${all.offsetTop + all.offsetHeight / 2 - 10}px`;
+    label.style.marginLeft = `${offCentre({ all, content }) - 131}px`;
+    menu = { element, content, label, all, button, id, width: element.offsetWidth, height };
+    button.classList.add('anchor');
     placeMenu();
-    element.getBoundingClientRect(); // lets the opening animation start from the closed look
-    element.classList.add('open');
+    animateOpen(menu, look);
     all.focus({ preventScroll: true });
   }
 
-  // Keeps the menu next to its button, opening upwards if there is no room below.
+  // Keeps the menu over its button, stretching upwards if there is no room below.
   function placeMenu() {
     if (!menu) return;
-    const { element, button, id } = menu;
+    const { element, button, id, width, height } = menu;
     if (!button.isConnected || button.hidden || button.dataset.post !== id) {
       closeMenu();
       return;
     }
     const origin = host.getBoundingClientRect();
     const box = button.getBoundingClientRect();
-    const width = element.offsetWidth;
-    const height = element.offsetHeight;
     const viewWidth = document.documentElement.clientWidth;
     const alignRight = button.classList.contains('right');
     const wanted = alignRight ? box.right - width : box.left;
     const left = Math.max(8, Math.min(wanted, viewWidth - width - 8));
-    menu.up ??= box.bottom + 6 + height > window.innerHeight && box.top - 6 - height > 0;
-    const top = menu.up ? box.top - 6 - height : box.bottom + 6;
+    menu.up ??= box.top + height > window.innerHeight && box.bottom - height > 0;
+    const top = menu.up ? box.bottom - height : box.top;
     element.style.left = `${left - origin.left}px`;
     element.style.top = `${top - origin.top}px`;
-    element.style.setProperty('--origin', `${box.left + box.width / 2 - left}px ${menu.up ? '100%' : '0'}`);
-    element.style.setProperty('--shift', menu.up ? '8px' : '-8px');
   }
 
   document.addEventListener('pointerdown', (event) => {
     if (!menu) return;
     const path = event.composedPath();
-    if (!path.includes(menu.element) && !path.includes(menu.button)) closeMenu();
+    if (!path.includes(menu.element)) closeMenu();
   }, true);
   window.addEventListener('blur', closeMenu); // clicks inside embedded frames, such as ads
 
@@ -722,7 +811,8 @@
       const y = box.top + 4;
       const visible =
         box.width >= 40 && box.height >= 40 && box.bottom > 0 && box.top < viewHeight &&
-        cornerVisible(link, thumbsOnLeft ? x + 12 : x - 12, Math.min(Math.max(y + 12, 1), viewHeight - 1));
+        // Keep an open menu's button steady even if something passes over it.
+        (menu?.button === button || cornerVisible(link, thumbsOnLeft ? x + 12 : x - 12, Math.min(Math.max(y + 12, 1), viewHeight - 1)));
       moves.push([button, visible, x - origin.left, y - origin.top]);
     }
     for (const [button, visible, x, y] of moves) {
