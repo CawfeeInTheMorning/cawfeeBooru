@@ -301,15 +301,48 @@
     },
   };
 
+  const stripThumbUrl = (url) =>
+    url ? url.replace(/\/thumbnail\/data\//i, '/data/').replace(/\/thumbnail\//i, '/') : url;
+
   const pawchive = {
-    link: /\/(?:posts?|artwork|view)\/([^/?#]+)/i,
+    link: /\/(?:[^/]+\/user\/[^/]+\/post\/([^/?#]+)|posts?\/([^/?#]+)|artwork\/([^/?#]+)|view\/([^/?#]+))/i,
+    matchId(path) {
+      const m = this.link.exec(path);
+      return m ? (m[1] || m[2] || m[3] || m[4] || null) : null;
+    },
     async get(id) {
-      const doc = await getDoc(location.pathname.includes(id) ? location.href : `/posts/${id}`);
-      const files = [...doc.querySelectorAll('a[href] img, img[src], video source[src], video[src]')]
-        .map((el) => el.currentSrc || el.src || el.closest('a')?.href)
-        .filter((url) => url && MEDIA_URL.test(url))
-        .filter((url, i, arr) => arr.indexOf(url) === i)
-        .map((url) => ({ url, preview: url }));
+      let postUrl = location.pathname.includes(id) ? location.href : null;
+      if (!postUrl) {
+        const anchor = [...document.querySelectorAll('a[href]')].find((a) => postIdFrom(a.href) === id);
+        postUrl = anchor?.href || `/posts/${id}`;
+      }
+      const doc = await getDoc(postUrl);
+      const seen = new Set();
+      const files = [];
+      const addFile = (rawUrl, preview) => {
+        if (!rawUrl) return;
+        const abs = new URL(stripThumbUrl(rawUrl), postUrl).href;
+        if (!MEDIA_URL.test(abs) || seen.has(abs)) return;
+        seen.add(abs);
+        const thumb = preview ? new URL(preview, postUrl).href : abs;
+        files.push({ url: abs, preview: thumb });
+      };
+
+      // Prefer explicit full-size links around images (e.g. a.fileThumb[href], .post__attachment-link[href])
+      for (const a of doc.querySelectorAll('a[href]')) {
+        if (MEDIA_URL.test(a.getAttribute('href') || '') || MEDIA_URL.test(a.href)) {
+          const img = a.querySelector('img');
+          addFile(a.href, img?.currentSrc || img?.src);
+        }
+      }
+      // Fallback: standalone media elements with /thumbnail/ stripped
+      if (!files.length) {
+        for (const el of doc.querySelectorAll('img[src], video source[src], video[src]')) {
+          const raw = el.currentSrc || el.src;
+          addFile(raw, raw);
+        }
+      }
+
       const title = doc.querySelector('h1, meta[property="og:title"]')?.textContent?.trim()
         || doc.querySelector('meta[property="og:title"]')?.content;
       return { files, title };
