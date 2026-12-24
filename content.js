@@ -279,16 +279,23 @@
     async get(id) {
       const post = askPage(`post ${id}`);
       if (!post) throw new Error('Refresh the page and try again.');
+      // Post ids contain the time of posting.
+      const posted = new Date(Number((BigInt(id) >> 22n) + 1288834974657n));
+      const date = [posted.getFullYear(), posted.getMonth() + 1, posted.getDate()]
+        .map((part) => String(part).padStart(2, '0'))
+        .join('.');
       const files = post.media.map((item) => {
+        const mediaName = pictureKey(item.media_url_https);
+        const name = cleanName(`[twitter] ${post.artist}—${date}—${id}—${mediaName}`);
         const picture = new URL(item.media_url_https);
         const [, path, ext] = /^(.*)\.(\w+)$/.exec(picture.pathname) || [];
         const sized = (size) => `https://pbs.twimg.com${path}?format=${ext}&name=${size}`;
         const preview = sized('thumb');
-        if (!item.video_info) return { url: sized('orig'), ext, preview };
+        if (!item.video_info) return { url: sized('orig'), ext, preview, name };
         const [best] = item.video_info.variants
           .filter((v) => v.content_type === 'video/mp4' && v.url.startsWith('https://video.twimg.com/'))
           .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
-        return { url: best?.url, ext: 'mp4', preview };
+        return { url: best?.url, ext: 'mp4', preview, name };
       });
       return { files, artist: [post.artist] };
     },
@@ -498,7 +505,7 @@
     const folder = settings.useFolders
       ? settings.folder.split('/').map((part) => fillTemplate(part, id, post)).filter(Boolean)
       : [];
-    for (const [i, { url, ext, animation, number }] of files.entries()) {
+    for (const [i, { url, ext, animation, number, name: ownName }] of files.entries()) {
       const count = files.length > 1 ? `${i + 1}/${files.length} ` : '';
       setStatus(id, `${count}0%`);
       await saveFile(
@@ -506,7 +513,7 @@
           url,
           ext: ext || extFromUrl(url),
           animation: settings.convertPixivAnimations ? animation : undefined,
-          path: [...folder, total > 1 ? `${name}_p${number}` : name].join('/'),
+          path: [...folder, ownName || (total > 1 ? `${name}_p${number}` : name)].join('/'),
         },
         ({ progress, converting, warning }) => {
           if (warning) toast(warning);
