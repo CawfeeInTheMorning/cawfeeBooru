@@ -4,6 +4,8 @@
 const REFERERS = {
   'i.pximg.net': 'https://www.pixiv.net/',
   'rule34.xxx': 'https://rule34.xxx/',
+  'pawchive.pw': 'https://pawchive.pw/',
+  'kemono.cr': 'https://kemono.cr/',
   'donmai.us': 'https://danbooru.donmai.us/',
   'yande.re': 'https://yande.re/',
   'konachan.com': 'https://konachan.com/',
@@ -21,6 +23,7 @@ const REFERERS = {
   'paheal-cdn.net': 'https://rule34.paheal.net/',
   'rule34.us': 'https://rule34.us/',
   'sankakucomplex.com': 'https://www.sankakucomplex.com/',
+  'twimg.com': 'https://x.com/',
 };
 
 async function setReferers() {

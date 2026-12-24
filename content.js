@@ -247,12 +247,103 @@
     },
   };
 
+  // X (Twitter): x-page.js collects the media links the page receives.
+  function askPage(question) {
+    let answer = null;
+    const listen = (event) => { answer = JSON.parse(event.detail); };
+    document.addEventListener('cawfeeBooru:answer', listen, { once: true });
+    document.dispatchEvent(new CustomEvent('cawfeeBooru:ask', { detail: question }));
+    document.removeEventListener('cawfeeBooru:answer', listen);
+    return answer;
+  }
+  const pictureKey = (url) => /([^/?]+?)(?:\.\w+)?(?:\?|$)/.exec(url)?.[1];
+  const twitter = {
+    // Posts can hold several pictures and quote each other, so instead of looking at
+    // links, every picture and video is matched to the post it belongs to.
+    find() {
+      const found = [];
+      const seen = 'img[src*="pbs.twimg.com/"], video[poster*="pbs.twimg.com/"]';
+      for (const image of document.querySelectorAll(seen)) {
+        const name = pictureKey(image.poster || image.src);
+        const id = name && askPage(`owner ${name}`);
+        const area = image.closest('article, [role="dialog"], li') || image.parentElement;
+        if (id) found.push({ id, image, link: area });
+      }
+      // A video and its still picture sit on top of each other: keep only the video.
+      const videos = found.filter(({ image }) => image.tagName === 'VIDEO');
+      return found.filter(({ id, image, link }) =>
+        image.tagName === 'VIDEO' ||
+        !videos.some((video) => video.id === id && video.link === link &&
+          pictureKey(video.image.poster) === pictureKey(image.src)));
+    },
+    async get(id) {
+      const post = askPage(`post ${id}`);
+      if (!post) throw new Error('Refresh the page and try again.');
+      const files = post.media.map((item) => {
+        const picture = new URL(item.media_url_https);
+        const [, path, ext] = /^(.*)\.(\w+)$/.exec(picture.pathname) || [];
+        const sized = (size) => `https://pbs.twimg.com${path}?format=${ext}&name=${size}`;
+        const preview = sized('thumb');
+        if (!item.video_info) return { url: sized('orig'), ext, preview };
+        const [best] = item.video_info.variants
+          .filter((v) => v.content_type === 'video/mp4' && v.url.startsWith('https://video.twimg.com/'))
+          .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+        return { url: best?.url, ext: 'mp4', preview };
+      });
+      return { files, artist: [post.artist] };
+    },
+  };
+
+  const pawchive = {
+    link: /\/(?:posts?|artwork|view)\/([^/?#]+)/i,
+    async get(id) {
+      const doc = await getDoc(location.pathname.includes(id) ? location.href : `/posts/${id}`);
+      const files = [...doc.querySelectorAll('a[href] img, img[src], video source[src], video[src]')]
+        .map((el) => el.currentSrc || el.src || el.closest('a')?.href)
+        .filter((url) => url && MEDIA_URL.test(url))
+        .filter((url, i, arr) => arr.indexOf(url) === i)
+        .map((url) => ({ url, preview: url }));
+      const title = doc.querySelector('h1, meta[property="og:title"]')?.textContent?.trim()
+        || doc.querySelector('meta[property="og:title"]')?.content;
+      return { files, title };
+    },
+  };
+
+  const kemono = {
+    link: /\/(?:[^/]+\/user\/[^/]+\/post\/([^/?#]+)|posts?\/([^/?#]+))/i,
+    matchId(path) {
+      const m = this.link.exec(path);
+      return m ? (m[1] || m[2] || null) : null;
+    },
+    async get(id) {
+      const match = /\/([^/]+)\/user\/([^/]+)\/post\/([^/?#]+)/.exec(location.pathname);
+      if (match) {
+        const [, service, creator, postId] = match;
+        const data = await getJSON(`/api/v1/${service}/user/${creator}/post/${postId}`).catch(() => null);
+        const post = data?.post || data;
+        if (post) {
+          const raw = [post.file, ...(post.attachments || [])].filter(Boolean);
+          const files = raw
+            .map((item) => item.path || item.url)
+            .filter(Boolean)
+            .map((path) => ({
+              url: path.startsWith('http') ? path : `${location.origin}/data${path.startsWith('/') ? '' : '/'}${path}`,
+            }));
+          return { files, artist: [post.user || creator], title: post.title };
+        }
+      }
+      return pawchive.get(id);
+    },
+  };
+
   const SITES = {
     'www.pixiv.net': ['pixiv', pixiv],
     'rule34.xxx': ['rule34', gelbooruStyle],
     'safebooru.org': ['safebooru', gelbooruStyle],
     'gelbooru.com': ['gelbooru', gelbooruStyle],
     'danbooru.donmai.us': ['danbooru', danbooru],
+    'pawchive.pw': ['pawchive', pawchive],
+    'kemono.cr': ['kemono', kemono],
     'yande.re': ['yande.re', moebooru],
     'konachan.com': ['konachan', moebooru],
     'konachan.net': ['konachan', moebooru],
@@ -265,6 +356,7 @@
     'rule34vault.com': ['rule34vault', rule34vault],
     'rule34.paheal.net': ['paheal', paheal],
     'rule34.us': ['rule34us', rule34us],
+    'x.com': ['twitter', twitter],
     'www.sankakucomplex.com': ['sankaku', sankaku],
     'sankaku.app': ['sankaku', sankaku],
   };
@@ -281,7 +373,7 @@
     if (url.hostname !== location.hostname) return null;
     // Some links write the query as r=posts%2Fview
     const path = url.pathname + url.search.replace(/%2F/gi, '/');
-    return site.link.exec(path)?.[1] || null;
+    return site.matchId ? site.matchId(path) : (site.link.exec(path)?.[1] || null);
   }
 
   // ───────────── Fetching and saving ─────────────
@@ -496,6 +588,10 @@
     #toast[hidden] { display: none; }
   `);
   root.adoptedStyleSheets = [sheet];
+  // Popups on some sites close when they notice a press outside them.
+  for (const type of ['pointerdown', 'mousedown']) {
+    host.addEventListener(type, (event) => event.stopPropagation());
+  }
 
   function makeButton() {
     const button = document.createElement('button');
@@ -732,6 +828,7 @@
     '#image-container :is(img, video)', 'section.image-container :is(img, video)',
     '.content_push > :is(video, img[width])',
     '#img_filter :is(img[src*="pic.nijie.net"], video)', '#view_img',
+    '.post__files :is(img, video)', '.post__thumbnail :is(img, video)', '.scrape-files :is(img, video)',
   ].join(',');
 
   // The post's own image: a known spot if the site has one, otherwise the first
@@ -752,20 +849,28 @@
     return big.find((el) => area(el) >= largest / 2) || null;
   }
 
-  // Look for new or removed images.
-  function scan() {
-    if (!host.isConnected) document.documentElement.append(host);
-    const pageId = postIdFrom(location.href);
-    pageButton.dataset.post = pageId || '';
-    mainMedia = pageId ? findMainMedia(pageId) : null;
-
-    const found = new Set();
+  // Images that link to a post other than the one being viewed.
+  function linkedImages(pageId) {
+    const images = [];
     for (const link of document.querySelectorAll('a[href]')) {
       const id = postIdFrom(link.href);
       if (!id || id === pageId) continue;
       const image =
         link.querySelector('img, video, canvas') || (link.textContent.trim() ? null : link);
-      if (!image) continue; // plain text link
+      if (image) images.push({ id, image, link }); // otherwise it is a plain text link
+    }
+    return images;
+  }
+
+  // Look for new or removed images.
+  function scan() {
+    if (!host.isConnected) document.documentElement.append(host);
+    const pageId = site.find ? null : postIdFrom(location.href);
+    pageButton.dataset.post = pageId || '';
+    mainMedia = pageId ? findMainMedia(pageId) : null;
+
+    const found = new Set();
+    for (const { id, image, link } of site.find ? site.find() : linkedImages(pageId)) {
       found.add(image);
       let thumb = thumbs.get(image);
       if (!thumb) {
@@ -788,8 +893,15 @@
 
   // True when the thumbnail's corner can really be seen, i.e. it is not cut off
   // by a carousel or covered by a menu or popup.
-  function cornerVisible(link, x, y) {
-    const top = document.elementsFromPoint(x, y).find((el) => el !== host);
+  function cornerVisible(link, image, x, y) {
+    const stack = document.elementsFromPoint(x, y).filter((el) => el !== host);
+    const top = stack[0];
+    if (site.find) {
+      // `link` is the whole post here, so also check that the image itself reaches this spot.
+      const parent = image.parentElement;
+      return link.contains(top || null) &&
+        [image, parent, parent?.parentElement].some((el) => stack.includes(el));
+    }
     return Boolean(top) && (link.contains(top) || Boolean(link.parentElement?.contains(top)));
   }
 
@@ -812,7 +924,7 @@
       const visible =
         box.width >= 40 && box.height >= 40 && box.bottom > 0 && box.top < viewHeight &&
         // Keep an open menu's button steady even if something passes over it.
-        (menu?.button === button || cornerVisible(link, thumbsOnLeft ? x + 12 : x - 12, Math.min(Math.max(y + 12, 1), viewHeight - 1)));
+        (menu?.button === button || cornerVisible(link, image, thumbsOnLeft ? x + 12 : x - 12, Math.min(Math.max(y + 12, 1), viewHeight - 1)));
       moves.push([button, visible, x - origin.left, y - origin.top]);
     }
     for (const [button, visible, x, y] of moves) {

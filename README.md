@@ -5,7 +5,7 @@ A Chrome extension that adds one-click, original-quality download buttons to boo
 - A Download button on the image of every post
 - A small button on every thumbnail
 - Live download percentage, and a green check on posts you already have
-- On posts with several images (Pixiv, Nijie), a menu to save them all or pick just one
+- On posts with several images (Pixiv, Nijie, X), a menu to save them all or pick just one
 - Turns Pixiv animations into `.webm` videos
 - Custom file names and optional sorting into folders (click the toolbar icon)
 
@@ -20,13 +20,14 @@ To update, replace the files, click the reload arrow on the extension's card, an
 ## Supported sites
 
 Pixiv, Danbooru, Gelbooru, Safebooru, rule34.xxx, rule34.us, rule34vault, rule34.paheal, yande.re,
-Konachan, Sakugabooru, e621, e926, e6ai, blep.art, Nijie, Sankaku
+Konachan, Sakugabooru, e621, e926, e6ai, blep.art, Nijie, Sankaku, X (Twitter)
 
 ## Files
 
 | File | What it does |
 |---|---|
 | `content.js` | Site rules and the buttons |
+| `x-page.js` | Notes the photo and video links that X pages receive |
 | `worker.js` | Fetches files and converts Pixiv animations |
 | `background.js` | Saves files to Downloads |
 | `settings.html`, `settings.js`, `defaults.js` | The settings popup |
