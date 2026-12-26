@@ -304,6 +304,14 @@
   const stripThumbUrl = (url) =>
     url ? url.replace(/\/thumbnail\/data\//i, '/data/').replace(/\/thumbnail\//i, '/') : url;
 
+  const findPostHref = (id) => {
+    if (location.pathname.includes(`/post/${id}`) || location.pathname.includes(`/posts/${id}`)) {
+      return location.href;
+    }
+    const anchor = [...document.querySelectorAll('a[href]')].find((a) => postIdFrom(a.href) === id);
+    return anchor?.href || null;
+  };
+
   const pawchive = {
     link: /\/(?:[^/]+\/user\/[^/]+\/post\/([^/?#]+)|posts?\/([^/?#]+)|artwork\/([^/?#]+)|view\/([^/?#]+))/i,
     matchId(path) {
@@ -311,10 +319,9 @@
       return m ? (m[1] || m[2] || m[3] || m[4] || null) : null;
     },
     async get(id) {
-      let postUrl = location.pathname.includes(id) ? location.href : null;
+      const postUrl = findPostHref(id);
       if (!postUrl) {
-        const anchor = [...document.querySelectorAll('a[href]')].find((a) => postIdFrom(a.href) === id);
-        postUrl = anchor?.href || `/posts/${id}`;
+        throw new Error('Could not find the full post link on this page. Open the post and try again.');
       }
       const doc = await getDoc(postUrl);
       const seen = new Set();
@@ -330,15 +337,16 @@
 
       // Prefer explicit full-size links around images (e.g. a.fileThumb[href], .post__attachment-link[href])
       for (const a of doc.querySelectorAll('a[href]')) {
-        if (MEDIA_URL.test(a.getAttribute('href') || '') || MEDIA_URL.test(a.href)) {
+        const href = a.getAttribute('href') || '';
+        if (MEDIA_URL.test(href) || MEDIA_URL.test(a.href)) {
           const img = a.querySelector('img');
-          addFile(a.href, img?.currentSrc || img?.src);
+          addFile(href || a.href, img?.currentSrc || img?.src);
         }
       }
       // Fallback: standalone media elements with /thumbnail/ stripped
       if (!files.length) {
         for (const el of doc.querySelectorAll('img[src], video source[src], video[src]')) {
-          const raw = el.currentSrc || el.src;
+          const raw = el.getAttribute('src') || el.currentSrc || el.src;
           addFile(raw, raw);
         }
       }
@@ -356,7 +364,9 @@
       return m ? (m[1] || m[2] || null) : null;
     },
     async get(id) {
-      const match = /\/([^/]+)\/user\/([^/]+)\/post\/([^/?#]+)/.exec(location.pathname);
+      const postUrl = findPostHref(id);
+      const targetPath = postUrl ? new URL(postUrl, location.href).pathname : location.pathname;
+      const match = /\/([^/]+)\/user\/([^/]+)\/post\/([^/?#]+)/.exec(targetPath);
       if (match) {
         const [, service, creator, postId] = match;
         const data = await getJSON(`/api/v1/${service}/user/${creator}/post/${postId}`).catch(() => null);
@@ -369,7 +379,9 @@
             .map((path) => ({
               url: path.startsWith('http') ? path : `${location.origin}/data${path.startsWith('/') ? '' : '/'}${path}`,
             }));
-          return { files, artist: [post.user || creator], title: post.title };
+          if (files.length) {
+            return { files, artist: [post.user || creator], title: post.title };
+          }
         }
       }
       return pawchive.get(id);
