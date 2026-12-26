@@ -626,44 +626,37 @@
     :host { all: initial; position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647; }
     button {
       position: absolute; box-sizing: border-box; cursor: pointer; white-space: nowrap;
-      border: 1px solid rgba(255,255,255,.55); border-radius: 0;
-      background: #1769c2; color: #fff; font: 600 14px/1 system-ui, sans-serif;
+      border: 0; border-radius: 0;
+      background: #3d9bff; color: #111; font: 700 14px/1 system-ui, sans-serif;
       box-shadow: 0 2px 8px rgba(0,0,0,.4);
     }
-    button:hover { background: #0f56a5; }
-    button.done { background: #23783a; }
-    /* While downloading, the button is a loading bar that fills up with squares. */
-    button.busy { padding: 0; border-color: #fff; background: #14181d; cursor: progress; }
-    .bar { display: none; position: absolute; inset: 2px; overflow: hidden; }
+    button:hover { background: #1f87f5; }
+    button.done { background: #2fd75f; }
+    button.done:hover { background: #1fc04d; }
+    /* While downloading, black pixels scatter in from the left and settle into a solid bar.
+       The number sits to the right of the bar, so nothing covers it. */
+    button.busy, #page.busy { padding: 0; }
+    button.busy { cursor: progress; font-variant-numeric: tabular-nums; }
+    .bar { display: none; position: absolute; overflow: hidden; }
     .busy .bar { display: block; }
-    .bar i {
-      position: absolute; inset: 0; background-size: var(--square) var(--square);
-      background-image: conic-gradient(
-        from 270deg at calc(var(--square) - 1px) calc(var(--square) - 1px), #2f8cf0 90deg, transparent 0
-      );
-    }
-    /* Size not known: a block of squares travels along the bar instead. */
-    .bar.unknown i { right: auto; width: calc(var(--square) * 5); animation: travel 1.4s infinite; }
-    @keyframes travel {
-      from { left: calc(var(--square) * -5); animation-timing-function: steps(var(--steps)); }
+    .bar canvas { position: absolute; top: 0; left: 0; height: 100%; image-rendering: pixelated; }
+    /* Size not known: a cloud of pixels drifts along the bar instead. */
+    .bar.unknown canvas { animation: drift 1.8s infinite; }
+    @keyframes drift {
+      from { left: -48px; animation-timing-function: steps(var(--steps)); }
       to { left: 100%; }
     }
-    .text { position: relative; }
-    .busy .text {
-      font-variant-numeric: tabular-nums;
-      text-shadow: 1px 0 #14181d, -1px 0 #14181d, 0 1px #14181d, 0 -1px #14181d,
-        1px 1px #14181d, -1px -1px #14181d, 1px -1px #14181d, -1px 1px #14181d;
-    }
-    @media (prefers-reduced-motion: reduce) { .bar.unknown i { left: 0; animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .bar.unknown canvas { animation: none; } }
+    .icon { width: 14px; height: 14px; fill: currentColor; vertical-align: -2px; }
     button[hidden] { display: none; }
-    #page { --square: 7px; z-index: 1; min-width: 112px; height: 40px; padding: 0 16px; }
-    .thumb { --square: 5px; min-width: 30px; height: 30px; padding: 0 7px; }
+    #page { z-index: 1; min-width: 112px; height: 40px; padding: 0 16px; }
+    .thumb { min-width: 30px; height: 30px; padding: 0 7px; }
     .right { transform: translateX(-100%); }
     /* While its menu is open, the button has turned into the menu. */
     button.anchor { visibility: hidden; }
     .menu {
       position: absolute; z-index: 2; box-sizing: border-box; width: 264px; overflow: hidden;
-      border: 1px solid rgba(255,255,255,.2); background: #1d2126; color: #fff;
+      border: 1px solid #d3e8ff; background: #d3e8ff; color: #111;
       font: 13px/1.3 system-ui, sans-serif; box-shadow: 0 8px 28px rgba(0,0,0,.5);
     }
     .menu.closing { pointer-events: none; }
@@ -674,29 +667,29 @@
     }
     .menu .label {
       position: absolute; left: 50%; width: 262px; opacity: 0; pointer-events: none;
-      text-align: center; white-space: nowrap; font: 600 14px/20px system-ui, sans-serif;
+      text-align: center; white-space: nowrap; font: 700 14px/20px system-ui, sans-serif;
     }
     .menu button { position: relative; box-shadow: none; }
     .menu .top { display: flex; gap: 6px; }
     .menu .all { flex: 1; padding: 11px 6px; }
-    .menu .close { flex: none; width: 38px; padding: 0; background: #343b44; border-color: transparent; }
-    .menu .close:hover { background: #4a535e; }
-    .menu p { margin: 10px 2px 8px; color: #c3cad2; }
+    .menu .close { flex: none; width: 38px; padding: 0; }
+    .menu p { margin: 10px 2px 8px; color: #3c4a5c; }
     .menu .grid {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
       max-height: 236px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
     }
     .menu .grid button {
-      aspect-ratio: 1; padding: 0; overflow: hidden; background: #343b44; border-color: transparent;
+      aspect-ratio: 1; padding: 0; overflow: hidden;
     }
-    .menu .grid button:hover, .menu .grid button:focus-visible { border-color: #fff; }
+    .menu .grid button:hover, .menu .grid button:focus-visible { outline: 2px solid #111; }
     .menu .grid button:hover img { opacity: .75; }
     .menu img { display: block; width: 100%; height: 100%; object-fit: cover; }
     .menu span {
       position: absolute; right: 3px; bottom: 3px; padding: 2px 5px;
-      background: rgba(0,0,0,.72); font-size: 11px;
+      background: #3d9bff; font-size: 11px;
     }
-    .menu .saved span { background: #23783a; }
+    .menu span .icon { width: 9px; height: 9px; vertical-align: 0; }
+    .menu .saved span { background: #2fd75f; }
     #toast {
       position: fixed; z-index: 4; right: 20px; bottom: 20px; width: max-content; max-width: 340px;
       padding: 12px 16px; background: #8f1f1f; color: #fff;
@@ -710,13 +703,32 @@
     host.addEventListener(type, (event) => event.stopPropagation());
   }
 
+  // Same shapes as icons/download.svg and icons/check.svg, cropped to the drawing.
+  const ICONS = {
+    download: ['36 39 441 441', 'M200 40H313Q338 40 338 62V195H392C418 195 422 218 406 234L279 343Q257 361 235 343L107 234C91 218 95 195 121 195H175V62Q175 40 200 40ZM107 397H405Q433 397 433 425V451Q433 479 405 479H107Q79 479 79 451V425Q79 397 107 397Z'],
+    check: ['0 0 24 24', 'M20.285 2l-11.285 11.567-5.286-5.011-3.714 3.716 9 8.728 15-15.285z'],
+  };
+  function setLabel(el, icon, words) {
+    const [viewBox, shape] = ICONS[icon];
+    const make = (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag);
+    const svg = make('svg');
+    svg.setAttribute('class', 'icon');
+    svg.setAttribute('viewBox', viewBox);
+    svg.setAttribute('aria-hidden', 'true');
+    if (words) svg.style.marginRight = '6px';
+    const path = make('path');
+    path.setAttribute('d', shape);
+    svg.append(path);
+    el.replaceChildren(svg, words);
+  }
+
   function makeButton() {
     const button = document.createElement('button');
     button.type = 'button';
     button.hidden = true;
     const bar = document.createElement('span');
     bar.className = 'bar';
-    bar.append(document.createElement('i'));
+    bar.append(document.createElement('canvas'));
     const text = document.createElement('span');
     text.className = 'text';
     button.append(bar, text);
@@ -755,8 +767,15 @@
   // What a button looks like right now.
   function lookOf(button) {
     const { width, height } = button.getBoundingClientRect();
-    const { backgroundColor: color, borderTopColor: border } = getComputedStyle(button);
-    return { text: button.textContent, width, height, color, border };
+    const text = button.lastChild.getBoundingClientRect();
+    return {
+      label: [...button.lastChild.childNodes].map((node) => node.cloneNode(true)),
+      width,
+      height,
+      color: getComputedStyle(button).backgroundColor,
+      // How far the text sits from the middle: it moves aside for the loading bar.
+      aside: text.left + text.width / 2 - (button.getBoundingClientRect().left + width / 2),
+    };
   }
 
   // The menu squeezed into the exact shape, place and colour of its button.
@@ -770,7 +789,7 @@
       transform: `translate(${x}px, ${y}px)`,
       width: `${look.width}px`,
       height: `${look.height}px`,
-      borderColor: look.border,
+      borderColor: look.color,
       backgroundColor: look.color,
       boxShadow: '0 2px 8px rgba(0, 0, 0, .4)',
     };
@@ -780,10 +799,10 @@
   const offCentre = ({ all, content }) =>
     all.offsetLeft + all.offsetWidth / 2 - content.offsetWidth / 2;
 
-  // Moves "Download all" to the middle of the button's shape, where the button's text is.
+  // Moves "Download all" to where the button's text is.
   function textShift(parts, look) {
     const middle = parts.all.offsetTop + parts.all.offsetHeight / 2;
-    return { transform: `translate(${-offCentre(parts)}px, ${look.height / 2 - 1 - middle}px)` };
+    return { transform: `translate(${look.aside - offCentre(parts)}px, ${look.height / 2 - 1 - middle}px)` };
   }
 
   function animateOpen(opening, look) {
@@ -793,7 +812,7 @@
       return;
     }
     const stretch = { duration: 450, easing: 'cubic-bezier(.5, .05, .2, 1)' };
-    label.textContent = look.text;
+    label.replaceChildren(...look.label);
     element.animate([buttonShape(opening, look), {}], stretch);
     // Both texts travel together while one fades into the other.
     for (const text of [label, content]) text.animate([textShift(opening, look), {}], stretch);
@@ -820,7 +839,7 @@
     }
     const look = lookOf(button);
     const shrink = { duration: 320, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' };
-    label.textContent = look.text;
+    label.replaceChildren(...look.label);
     for (const text of [label, content]) text.animate([textShift(closing, look)], shrink);
     content.animate([{ opacity: 0 }], { duration: 150, fill: 'forwards' });
     label.animate([{ opacity: 1 }], { duration: 170, delay: 110, fill: 'forwards' });
@@ -847,6 +866,7 @@
 
     const element = document.createElement('div');
     element.className = 'menu';
+    element.style.borderRadius = button.style.borderRadius;
     element.setAttribute('role', 'dialog');
     element.setAttribute('aria-label', 'Choose images to download');
     const content = add(element, 'div', 'content', '');
@@ -855,7 +875,8 @@
     close.title = 'Close';
     close.setAttribute('aria-label', 'Close');
     close.addEventListener('click', closeMenu);
-    const all = add(top, 'button', 'all', `⬇ Download all ${files.length} images`);
+    const all = add(top, 'button', 'all', '');
+    setLabel(all, 'download', `Download all ${files.length} images`);
     all.addEventListener('click', () => pick(files));
     add(content, 'p', '', 'Or pick just one:');
     const grid = add(content, 'div', 'grid', '');
@@ -871,7 +892,8 @@
         image.src = file.preview;
         choice.append(image);
       }
-      add(choice, 'span', '', saved ? `✓ ${file.number}` : file.number);
+      const tag = add(choice, 'span', '', file.number);
+      if (saved) setLabel(tag, 'check', file.number);
       choice.addEventListener('click', () => pick([file]));
     }
     // Keep the site's own keyboard shortcuts from reacting while the menu is in use.
@@ -925,36 +947,60 @@
   }, true);
   window.addEventListener('blur', closeMenu); // clicks inside embedded frames, such as ads
 
-  // Fills the loading bar with squares, one at a time: down each column, then on to the next.
-  const BAR_ROWS = 5;
+  // Which of 16 pixels light up first as an area goes from empty to solid (a Bayer pattern).
+  const DITHER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const PIXEL = 4; // size of one pixel of the bar
+  const SCATTER = 8; // columns it takes for the front edge to go from solid to nothing
+
   function fillBar(button, text) {
     const [bar] = button.children;
-    const square = button === pageButton ? 7 : 5; // same as --square
-    // Leave room for "100%" from the start, so the bar keeps its size while it fills.
+    const canvas = bar.firstChild;
+    const main = button === pageButton;
+    const [columns, rows, gap] = main ? [29, 8, 4] : [10, 6, 3];
+    // Leave room for "100%" from the start, so the button keeps its size while it fills.
     const letters = text.replace(/\d+%$/, '100%').length;
-    const columns = Math.max(button === pageButton ? 20 : 12, Math.ceil((letters * 8.5 + 8) / square));
-    button.style.width = `${columns * square + 5}px`; // plus the border and the gap inside it
+    const textWidth = Math.max(main ? 50 : 42, Math.ceil(letters * 8.5 + 10));
+    const barWidth = columns * PIXEL;
+    button.style.paddingLeft = `${gap + barWidth}px`;
+    button.style.width = `${gap + barWidth + textWidth}px`;
+    Object.assign(bar.style, {
+      left: `${gap}px`, top: `${gap}px`, width: `${barWidth}px`, height: `${rows * PIXEL}px`,
+    });
+
     const percent = text.match(/(\d+)%$/)?.[1];
     bar.classList.toggle('unknown', !percent);
-    bar.style.setProperty('--steps', columns + 5);
-    const filled = Math.floor(((percent || 0) / 100) * columns * BAR_ROWS);
-    const x = Math.floor(filled / BAR_ROWS) * square;
-    const y = (filled % BAR_ROWS) * square;
-    bar.firstChild.style.clipPath = percent
-      ? `polygon(0 0, ${x + square}px 0, ${x + square}px ${y}px, ${x}px ${y}px, ${x}px 100%, 0 100%)`
-      : '';
+    const cloud = 12; // columns
+    bar.style.setProperty('--steps', columns + cloud);
+    canvas.width = percent ? columns : cloud; // also clears it
+    canvas.height = rows;
+    canvas.style.width = `${canvas.width * PIXEL}px`;
+    const front = (percent / 100) * (columns + SCATTER);
+    const ink = canvas.getContext('2d');
+    ink.fillStyle = '#111';
+    for (let x = 0; x < canvas.width; x++) {
+      const density = percent ? (front - x) / SCATTER : 1 - Math.abs(x + 0.5 - cloud / 2) / (cloud / 2);
+      for (let y = 0; y < rows; y++) {
+        if (density > (DITHER[(y % 4) * 4 + (x % 4)] + 0.5) / 16) ink.fillRect(x, y, 1, 1);
+      }
+    }
   }
 
-  function paint(button, idleText, doneText) {
+  function paint(button, idleWords, doneWords) {
     const id = button.dataset.post;
     if (!id) return;
     const busy = status.get(id);
-    const done = !busy && downloaded.has(id);
+    const done = downloaded.has(id);
     button.classList.toggle('busy', Boolean(busy));
     button.classList.toggle('done', done);
-    button.lastChild.textContent = busy || (done ? doneText : idleText);
+    const text = button.lastChild;
+    if (busy) text.textContent = busy;
+    // This runs often, so only redraw the icon when it has to change.
+    else if (text.dataset.icon !== String(done) || !text.querySelector('.icon')) {
+      setLabel(text, done ? 'check' : 'download', done ? doneWords : idleWords);
+      text.dataset.icon = done;
+    }
     if (busy) fillBar(button, busy);
-    else button.style.width = '';
+    else button.style.width = button.style.paddingLeft = '';
     button.title = done ? 'Already downloaded. Click to download again.' : 'Download original';
   }
 
@@ -962,10 +1008,11 @@
   const thumbsOnLeft = siteName === 'pixiv';
   const thumbs = new Map(); // thumbnail element -> { link, button }
   let mainMedia = null;
+  let mainRadius = 0;
 
   function refreshButtons() {
-    paint(pageButton, '⬇ Download', '✓ Downloaded');
-    for (const { button } of thumbs.values()) paint(button, '⬇', '✓');
+    paint(pageButton, 'Download', 'Downloaded');
+    for (const { button } of thumbs.values()) paint(button, '', '');
   }
 
   const MAIN_MEDIA = [
@@ -1007,12 +1054,42 @@
     return images;
   }
 
+  // How round the image looks at the corner its button sits in. The rounding may come from
+  // the image itself or from a box around it that cuts its corners off.
+  function cornerRadius(image, side) {
+    const box = image.getBoundingClientRect();
+    let radius = 0;
+    for (let el = image, i = 0; el && i < 12; el = el.parentElement, i++) {
+      const style = getComputedStyle(el);
+      const value = style[side === 'left' ? 'borderTopLeftRadius' : 'borderTopRightRadius'];
+      if (parseFloat(value) && (el === image || style.overflowX !== 'visible')) {
+        const area = el.getBoundingClientRect();
+        if (Math.abs(area[side] - box[side]) <= 2 && Math.abs(area.top - box.top) <= 2) {
+          const size = Math.min(area.width, area.height);
+          const own = value.split(' ')[0];
+          const px = own.endsWith('%') ? (parseFloat(own) / 100) * size : parseFloat(own);
+          radius = Math.max(radius, Math.min(px, size / 2));
+        }
+      }
+    }
+    return radius;
+  }
+
+  // Follows a rounded corner: rounds the button's own corner to run alongside it, and moves
+  // the button inwards when the corner is too round for that. Returns the distance to keep.
+  function matchCorner(button, radius, side, gap) {
+    const own = Math.min(Math.max(0, radius - gap), 10); // more would cut into the loading bar
+    button.style.borderRadius = side === 'left' ? `${own}px 0 0 0` : `0 ${own}px 0 0`;
+    return Math.max(gap, Math.ceil(radius - own - (radius - gap - own) / Math.SQRT2));
+  }
+
   // Look for new or removed images.
   function scan() {
     if (!host.isConnected) document.documentElement.append(host);
     const pageId = site.find ? null : postIdFrom(location.href);
     pageButton.dataset.post = pageId || '';
     mainMedia = pageId ? findMainMedia(pageId) : null;
+    mainRadius = mainMedia ? cornerRadius(mainMedia, 'right') : 0;
 
     const found = new Set();
     for (const { id, image, link } of site.find ? site.find() : linkedImages(pageId)) {
@@ -1024,6 +1101,7 @@
         thumbs.set(image, thumb);
       }
       thumb.link = link;
+      thumb.radius = cornerRadius(image, thumbsOnLeft ? 'left' : 'right');
       thumb.button.dataset.post = id;
     }
     for (const [image, { button }] of thumbs) {
@@ -1062,10 +1140,11 @@
     const viewHeight = window.innerHeight;
     const moves = [];
 
-    for (const [image, { link, button }] of thumbs) {
+    for (const [image, { link, button, radius }] of thumbs) {
       const box = image.getBoundingClientRect();
-      const x = thumbsOnLeft ? box.left + 4 : box.right - 4;
-      const y = box.top + 4;
+      const inset = matchCorner(button, radius, thumbsOnLeft ? 'left' : 'right', 4);
+      const x = thumbsOnLeft ? box.left + inset : box.right - inset;
+      const y = box.top + inset;
       const visible =
         box.width >= 40 && box.height >= 40 && box.bottom > 0 && box.top < viewHeight &&
         // Keep an open menu's button steady even if something passes over it.
@@ -1088,11 +1167,14 @@
       pageButton.style.top = '70px';
       return;
     }
-    const x = Math.min(box.right, viewWidth) - 8;
+    // Only next to the image's real corner, not when that is scrolled out of view.
+    const atCorner = box.top >= 0 && box.right <= viewWidth;
+    const inset = matchCorner(pageButton, atCorner ? mainRadius : 0, 'right', 8);
+    const x = Math.min(box.right, viewWidth) - inset;
     if (box.top >= 0) {
       pageButton.style.position = 'absolute';
       pageButton.style.left = `${x - origin.left}px`;
-      pageButton.style.top = `${box.top + 8 - origin.top}px`;
+      pageButton.style.top = `${box.top + inset - origin.top}px`;
     } else {
       // Scrolled partway down a tall image: stay in view until the image ends.
       pageButton.style.position = 'fixed';
