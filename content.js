@@ -647,7 +647,11 @@
       to { left: 100%; }
     }
     @media (prefers-reduced-motion: reduce) { .bar.unknown canvas { animation: none; } }
-    .icon { width: 14px; height: 14px; fill: currentColor; vertical-align: -2px; }
+    .icon { width: 14px; height: 14px; fill: currentColor; vertical-align: -2px; overflow: visible; }
+    /* On hover the arrow bounces above its bar. 32 units of the drawing are one pixel. */
+    button:hover .arrow { animation: bounce 1.3s ease-in-out infinite; }
+    @keyframes bounce { 50% { transform: translateY(-64px); } }
+    @media (prefers-reduced-motion: reduce) { button:hover .arrow { animation: none; } }
     button[hidden] { display: none; }
     #page { z-index: 1; min-width: 112px; height: 40px; padding: 0 16px; }
     .thumb { min-width: 30px; height: 30px; padding: 0 7px; }
@@ -705,20 +709,23 @@
 
   // Same shapes as icons/download.svg and icons/check.svg, cropped to the drawing.
   const ICONS = {
-    download: ['36 39 441 441', 'M200 40H313Q338 40 338 62V195H392C418 195 422 218 406 234L279 343Q257 361 235 343L107 234C91 218 95 195 121 195H175V62Q175 40 200 40ZM107 397H405Q433 397 433 425V451Q433 479 405 479H107Q79 479 79 451V425Q79 397 107 397Z'],
+    download: ['36 39 441 441', 'M200 40H313Q338 40 338 62V195H392C418 195 422 218 406 234L279 343Q257 361 235 343L107 234C91 218 95 195 121 195H175V62Q175 40 200 40Z', 'M107 397H405Q433 397 433 425V451Q433 479 405 479H107Q79 479 79 451V425Q79 397 107 397Z'],
     check: ['0 0 24 24', 'M20.285 2l-11.285 11.567-5.286-5.011-3.714 3.716 9 8.728 15-15.285z'],
   };
   function setLabel(el, icon, words) {
-    const [viewBox, shape] = ICONS[icon];
+    const [viewBox, ...shapes] = ICONS[icon];
     const make = (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag);
     const svg = make('svg');
     svg.setAttribute('class', 'icon');
     svg.setAttribute('viewBox', viewBox);
     svg.setAttribute('aria-hidden', 'true');
     if (words) svg.style.marginRight = '6px';
-    const path = make('path');
-    path.setAttribute('d', shape);
-    svg.append(path);
+    for (const shape of shapes) {
+      const path = make('path');
+      path.setAttribute('d', shape);
+      svg.append(path);
+    }
+    if (icon === 'download') svg.firstChild.setAttribute('class', 'arrow');
     el.replaceChildren(svg, words);
   }
 
