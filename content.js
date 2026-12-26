@@ -544,6 +544,39 @@
     if (choices) openMenu(button, id, choices);
   }
 
+  // Counts up to each new percentage instead of jumping, so the bar visibly fills even
+  // when a file arrives almost at once. A whole bar takes at least 0.6 seconds.
+  function smoothProgress(show) {
+    let shown = 0;
+    let target = 0;
+    let timer = 0;
+    let last = 0;
+    let arrived = null;
+    const stop = () => {
+      clearInterval(timer);
+      timer = 0;
+      arrived?.();
+    };
+    const tick = () => {
+      const now = performance.now();
+      shown = Math.min(target, shown + (now - last) / 6);
+      last = now;
+      show(`${Math.floor(shown)}%`);
+      if (shown >= target) stop();
+    };
+    return {
+      to(percent) {
+        target = percent;
+        if (timer || shown >= target) return;
+        last = performance.now();
+        timer = setInterval(tick, 16);
+      },
+      // Resolves once the bar has caught up.
+      caughtUp: () => new Promise((resolve) => (timer ? (arrived = resolve) : resolve())),
+      stop,
+    };
+  }
+
   // Saves the chosen files. `total` is how many the whole post has.
   async function saveFiles(id, post, files, total) {
     const name = fillTemplate(settings.filename, id, post) || id;
@@ -553,19 +586,29 @@
     for (const [i, { url, ext, animation, number, name: ownName }] of files.entries()) {
       const count = files.length > 1 ? `${i + 1}/${files.length} ` : '';
       setStatus(id, `${count}0%`);
-      await saveFile(
-        {
-          url,
-          ext: ext || extFromUrl(url),
-          animation: settings.convertPixivAnimations ? animation : undefined,
-          path: [...folder, ownName || (total > 1 ? `${name}_p${number}` : name)].join('/'),
-        },
-        ({ progress, converting, warning }) => {
-          if (warning) toast(warning);
-          else if (converting) setStatus(id, 'Converting…');
-          else setStatus(id, count + progress);
-        }
-      );
+      const bar = smoothProgress((percent) => setStatus(id, count + percent));
+      try {
+        await saveFile(
+          {
+            url,
+            ext: ext || extFromUrl(url),
+            animation: settings.convertPixivAnimations ? animation : undefined,
+            path: [...folder, ownName || (total > 1 ? `${name}_p${number}` : name)].join('/'),
+          },
+          ({ progress, converting, warning }) => {
+            if (warning) toast(warning);
+            else if (progress?.endsWith('%')) bar.to(parseInt(progress, 10));
+            else {
+              bar.stop();
+              setStatus(id, converting ? 'Converting…' : count + progress);
+            }
+          }
+        );
+        // Only the last file waits for its bar, so big sets are not slowed down.
+        if (i === files.length - 1) await bar.caughtUp();
+      } finally {
+        bar.stop();
+      }
       if (total > 1) await remember(pageKey(id, number));
     }
     // The post itself only counts as downloaded once every image has been saved.
@@ -583,22 +626,44 @@
     :host { all: initial; position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647; }
     button {
       position: absolute; box-sizing: border-box; cursor: pointer; white-space: nowrap;
-      border: 1px solid rgba(255,255,255,.55); border-radius: 8px;
+      border: 1px solid rgba(255,255,255,.55); border-radius: 0;
       background: #1769c2; color: #fff; font: 600 14px/1 system-ui, sans-serif;
       box-shadow: 0 2px 8px rgba(0,0,0,.4);
     }
     button:hover { background: #0f56a5; }
     button.done { background: #23783a; }
-    button.busy { background: #555; cursor: progress; }
+    /* While downloading, the button is a loading bar that fills up with squares. */
+    button.busy { padding: 0; border-color: #fff; background: #14181d; cursor: progress; }
+    .bar { display: none; position: absolute; inset: 2px; overflow: hidden; }
+    .busy .bar { display: block; }
+    .bar i {
+      position: absolute; inset: 0; background-size: var(--square) var(--square);
+      background-image: conic-gradient(
+        from 270deg at calc(var(--square) - 1px) calc(var(--square) - 1px), #2f8cf0 90deg, transparent 0
+      );
+    }
+    /* Size not known: a block of squares travels along the bar instead. */
+    .bar.unknown i { right: auto; width: calc(var(--square) * 5); animation: travel 1.4s infinite; }
+    @keyframes travel {
+      from { left: calc(var(--square) * -5); animation-timing-function: steps(var(--steps)); }
+      to { left: 100%; }
+    }
+    .text { position: relative; }
+    .busy .text {
+      font-variant-numeric: tabular-nums;
+      text-shadow: 1px 0 #14181d, -1px 0 #14181d, 0 1px #14181d, 0 -1px #14181d,
+        1px 1px #14181d, -1px -1px #14181d, 1px -1px #14181d, -1px 1px #14181d;
+    }
+    @media (prefers-reduced-motion: reduce) { .bar.unknown i { left: 0; animation: none; } }
     button[hidden] { display: none; }
-    #page { z-index: 1; min-width: 112px; padding: 12px 16px; }
-    .thumb { min-width: 30px; height: 30px; padding: 0 7px; }
+    #page { --square: 7px; z-index: 1; min-width: 112px; height: 40px; padding: 0 16px; }
+    .thumb { --square: 5px; min-width: 30px; height: 30px; padding: 0 7px; }
     .right { transform: translateX(-100%); }
     /* While its menu is open, the button has turned into the menu. */
     button.anchor { visibility: hidden; }
     .menu {
       position: absolute; z-index: 2; box-sizing: border-box; width: 264px; overflow: hidden;
-      border: 1px solid rgba(255,255,255,.2); border-radius: 12px; background: #1d2126; color: #fff;
+      border: 1px solid rgba(255,255,255,.2); background: #1d2126; color: #fff;
       font: 13px/1.3 system-ui, sans-serif; box-shadow: 0 8px 28px rgba(0,0,0,.5);
     }
     .menu.closing { pointer-events: none; }
@@ -628,13 +693,13 @@
     .menu .grid button:hover img { opacity: .75; }
     .menu img { display: block; width: 100%; height: 100%; object-fit: cover; }
     .menu span {
-      position: absolute; right: 3px; bottom: 3px; padding: 2px 5px; border-radius: 5px;
+      position: absolute; right: 3px; bottom: 3px; padding: 2px 5px;
       background: rgba(0,0,0,.72); font-size: 11px;
     }
     .menu .saved span { background: #23783a; }
     #toast {
       position: fixed; z-index: 4; right: 20px; bottom: 20px; width: max-content; max-width: 340px;
-      padding: 12px 16px; border-radius: 8px; background: #8f1f1f; color: #fff;
+      padding: 12px 16px; background: #8f1f1f; color: #fff;
       font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 2px 8px rgba(0,0,0,.4);
     }
     #toast[hidden] { display: none; }
@@ -649,6 +714,12 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.hidden = true;
+    const bar = document.createElement('span');
+    bar.className = 'bar';
+    bar.append(document.createElement('i'));
+    const text = document.createElement('span');
+    text.className = 'text';
+    button.append(bar, text);
     button.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -684,7 +755,8 @@
   // What a button looks like right now.
   function lookOf(button) {
     const { width, height } = button.getBoundingClientRect();
-    return { text: button.textContent, width, height, color: getComputedStyle(button).backgroundColor };
+    const { backgroundColor: color, borderTopColor: border } = getComputedStyle(button);
+    return { text: button.textContent, width, height, color, border };
   }
 
   // The menu squeezed into the exact shape, place and colour of its button.
@@ -698,8 +770,7 @@
       transform: `translate(${x}px, ${y}px)`,
       width: `${look.width}px`,
       height: `${look.height}px`,
-      borderRadius: '8px',
-      borderColor: 'rgba(255, 255, 255, .55)',
+      borderColor: look.border,
       backgroundColor: look.color,
       boxShadow: '0 2px 8px rgba(0, 0, 0, .4)',
     };
@@ -854,6 +925,26 @@
   }, true);
   window.addEventListener('blur', closeMenu); // clicks inside embedded frames, such as ads
 
+  // Fills the loading bar with squares, one at a time: down each column, then on to the next.
+  const BAR_ROWS = 5;
+  function fillBar(button, text) {
+    const [bar] = button.children;
+    const square = button === pageButton ? 7 : 5; // same as --square
+    // Leave room for "100%" from the start, so the bar keeps its size while it fills.
+    const letters = text.replace(/\d+%$/, '100%').length;
+    const columns = Math.max(button === pageButton ? 20 : 12, Math.ceil((letters * 8.5 + 8) / square));
+    button.style.width = `${columns * square + 5}px`; // plus the border and the gap inside it
+    const percent = text.match(/(\d+)%$/)?.[1];
+    bar.classList.toggle('unknown', !percent);
+    bar.style.setProperty('--steps', columns + 5);
+    const filled = Math.floor(((percent || 0) / 100) * columns * BAR_ROWS);
+    const x = Math.floor(filled / BAR_ROWS) * square;
+    const y = (filled % BAR_ROWS) * square;
+    bar.firstChild.style.clipPath = percent
+      ? `polygon(0 0, ${x + square}px 0, ${x + square}px ${y}px, ${x}px ${y}px, ${x}px 100%, 0 100%)`
+      : '';
+  }
+
   function paint(button, idleText, doneText) {
     const id = button.dataset.post;
     if (!id) return;
@@ -861,7 +952,9 @@
     const done = !busy && downloaded.has(id);
     button.classList.toggle('busy', Boolean(busy));
     button.classList.toggle('done', done);
-    button.textContent = busy || (done ? doneText : idleText);
+    button.lastChild.textContent = busy || (done ? doneText : idleText);
+    if (busy) fillBar(button, busy);
+    else button.style.width = '';
     button.title = done ? 'Already downloaded. Click to download again.' : 'Download original';
   }
 
