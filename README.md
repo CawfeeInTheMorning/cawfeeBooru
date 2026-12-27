@@ -64,3 +64,7 @@ nothing you do gets sent to me or anyone else, it only talks to the sites you're
 - the first site rules came from [pixiv downloader](https://greasyfork.org/scripts/432150) by ruaruarua (mit)
 - [jszip](https://github.com/Stuk/jszip) 3.9.1 (mit)
 - [webm-muxer](https://github.com/Vanilagy/webm-muxer) 5.0.3 (mit)
+
+## license
+
+[mit](LICENSE), so do whatever you like with it, just keep the license note in there.
