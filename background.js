@@ -24,6 +24,11 @@ const REFERERS = {
   'rule34.us': 'https://rule34.us/',
   'sankakucomplex.com': 'https://www.sankakucomplex.com/',
   'twimg.com': 'https://x.com/',
+  'redd.it': 'https://www.reddit.com/',
+  'patreon.com': 'https://www.patreon.com/',
+  'patreonusercontent.com': 'https://www.patreon.com/',
+  'onlyfans.com': 'https://onlyfans.com/',
+  'fansly.com': 'https://fansly.com/',
 };
 
 async function setReferers() {

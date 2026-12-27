@@ -62,8 +62,11 @@ const EDGES = [
   (y) => 7.5 - y / 2, // slanted the other way
   (y) => Math.abs(y - 7.5), // notched
   (y) => (y < 8 ? 7 : 1), // stepped
+  (y) => 4 + 4 * Math.sin((y / 8) * 2 * Math.PI), // rippled
+  (y) => (y < 8 ? 1 : 7), // stepped the other way
+  (y) => (y % 8), // saw teeth
 ];
-// 3 patterns and 7 edges make 21 looks, so every site gets its own.
+// 3 patterns and 10 edges make 30 looks, so every site gets its own.
 siteRows.forEach(({ radio }, i) => {
   const pattern = PATTERNS[i % PATTERNS.length];
   const edge = EDGES[i % EDGES.length];

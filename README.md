@@ -1,43 +1,66 @@
+<img src="icons/icon.svg" width="72" alt="">
+
 # cawfeeBooru
 
-A Chrome extension that adds one-click, original-quality download buttons to booru sites.
+a little chrome extension that puts a download button on images, so you can grab the original quality with one click.
 
-- A Download button on the image of every post
-- A small button on every thumbnail
-- Live download percentage, and a green check on posts you already have
-- On posts with several images (Pixiv, Nijie, X), a menu to save them all or pick just one
-- Turns Pixiv animations into `.webm` videos
-- Custom file names and optional sorting into folders (click the toolbar icon)
-- Every setting, such as the button position and size, works for all sites at once or for each site
+i made it for myself because the script i was using broke. now it does a lot more than that one did!
 
-## Install
+## what it does
 
-1. Download or clone this repository and keep the folder somewhere permanent.
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and pick the folder.
+- puts a download button in the corner of images and videos
+- always goes for the original file, not the shrunken preview
+- shows a dithered loading bar while it downloads, then turns green on stuff you already have
+- opens a small menu on posts with more than one image, so you can save them all or just pick one
+- turns pixiv animations into `.webm` videos
+- lets you change file names, sort into folders, and move or resize the button, for every site at once or one at a time
 
-To update, replace the files, click the reload arrow on the extension's card, and refresh any open tabs.
+## supported sites
 
-## Supported sites
+**boorus:** danbooru, gelbooru, safebooru, rule34.xxx, rule34.us, rule34vault, rule34 paheal, yande.re, konachan, sakugabooru, sankaku, e621, e926, e6ai, blep.art
 
-Pixiv, Danbooru, Gelbooru, Safebooru, rule34.xxx, rule34.us, rule34vault, rule34.paheal, yande.re,
-Konachan, Sakugabooru, e621, e926, e6ai, blep.art, Nijie, Sankaku, X (Twitter)
+**art sites:** pixiv, nijie
 
-## Files
+**social:** x (twitter), reddit
 
-| File | What it does |
+**subscriptions:** patreon, onlyfans, fansly
+
+**archives:** kemono, pawchive
+
+the subscription sites only work with what your own account can already open. locked posts and copy-protected videos get skipped, so you'll need to actually be subscribed. please don't repost what you save, support the people making it!
+
+## how to install
+
+1. download this repo (green **code** button, then **download zip**) and unzip it somewhere you'll keep it
+2. go to `chrome://extensions` and turn on **developer mode** in the top right
+3. click **load unpacked** and pick the folder
+
+that's it! click the coffee cup in your toolbar to open the settings.
+
+**to update:** replace the files, hit the reload arrow on the extension's card, then refresh any tabs you had open.
+
+## if something's not working
+
+- refresh the page first, that fixes most things after an update
+- some sites only show certain posts when you're logged in
+- sites change their layout all the time, so if a button goes missing, open an issue and tell me which site it was
+
+## what's in here
+
+| file | what it does |
 |---|---|
-| `content.js` | Site rules and the buttons |
-| `x-page.js` | Notes the photo and video links that X pages receive |
-| `worker.js` | Fetches files and converts Pixiv animations |
-| `background.js` | Saves files to Downloads |
-| `settings.html`, `settings.js`, `defaults.js` | The settings popup |
+| `content.js` | the site rules and the buttons |
+| `page-media.js` | remembers the photo and video links on x, onlyfans and fansly |
+| `worker.js` | downloads the files and converts pixiv animations |
+| `background.js` | saves everything to your downloads folder |
+| `settings.html`, `settings.js`, `defaults.js` | the settings menu |
 
-To add a site that runs the same software as a supported one, add it to `SITES` in `content.js`,
-`SITE_LIST` in `defaults.js`, `REFERERS` in `background.js`, and both site lists in `manifest.json`.
+want to add a site that runs on the same software as one of these? add it to `SITES` in `content.js`, `SITE_LIST` in `defaults.js`, `REFERERS` in `background.js`, and both site lists in `manifest.json`.
 
-## Credits
+nothing you do gets sent to me or anyone else, it only talks to the sites you're downloading from.
 
-Site lookup rules are based on [Pixiv Downloader](https://greasyfork.org/scripts/432150) by ruaruarua (MIT).
-Bundled libraries: [JSZip](https://github.com/Stuk/jszip) 3.9.1 (MIT) and
-[webm-muxer](https://github.com/Vanilagy/webm-muxer) 5.0.3 (MIT).
+## credits
+
+- the first site rules came from [pixiv downloader](https://greasyfork.org/scripts/432150) by ruaruarua (mit)
+- [jszip](https://github.com/Stuk/jszip) 3.9.1 (mit)
+- [webm-muxer](https://github.com/Vanilagy/webm-muxer) 5.0.3 (mit)

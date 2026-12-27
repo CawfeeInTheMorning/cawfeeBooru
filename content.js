@@ -247,7 +247,7 @@
     },
   };
 
-  // X (Twitter): x-page.js collects the media links the page receives.
+  // X (Twitter), OnlyFans and Fansly: page-media.js collects the media links the page receives.
   function askPage(question) {
     let answer = null;
     const listen = (event) => { answer = JSON.parse(event.detail); };
@@ -298,6 +298,215 @@
         return { url: best?.url, ext: 'mp4', preview, name };
       });
       return { files, artist: [post.artist] };
+    },
+  };
+
+  // The part of the page that belongs to a picture: the viewer it is open in, or else the
+  // box around it with its own buttons, such as a three-dot menu in its corner.
+  function areaAround(image) {
+    const size = image.getBoundingClientRect();
+    let area = image.parentElement;
+    let growing = true;
+    for (let el = area; el && el !== document.body; el = el.parentElement) {
+      if (getComputedStyle(el).position === 'fixed') return el;
+      const box = el.getBoundingClientRect();
+      growing &&= box.width <= size.width + 300 && box.height <= size.height + 600;
+      if (growing) area = el;
+    }
+    return area;
+  }
+
+  // How big videos are that have not started yet, so do not know it themselves.
+  const shapes = new WeakMap();
+  const posters = new Map(); // address -> picture
+  function learnShape(video, urls) {
+    shapes.delete(video); // the player may have moved on to another video
+    const told = urls.map((url) => askPage(`size ${url}`)).find(Boolean);
+    if (told) {
+      shapes.set(video, told);
+      return;
+    }
+    if (!video.poster) return;
+    let poster = posters.get(video.poster);
+    if (!poster) {
+      poster = new Image();
+      poster.onload = queueScan;
+      poster.src = video.poster;
+      posters.set(video.poster, poster);
+    }
+    if (poster.naturalWidth) shapes.set(video, { width: poster.naturalWidth, height: poster.naturalHeight });
+  }
+
+  // OnlyFans and Fansly: only what your own account can already open.
+  const players = new WeakMap(); // box around a picture or video -> post id
+  const playerOf = (image) => image.closest('app-account-media, .video-wrapper, .video-js');
+  const subscription = {
+    find() {
+      const found = [];
+      const unknown = []; // videos that are streamed, so their address says nothing
+      for (const image of document.querySelectorAll('img[src^="http"], img[src^="blob:"], video')) {
+        if (image.closest('.locked-image')) continue; // only a blurred preview
+        const urls = [image.currentSrc, image.src, image.poster].filter((url) => /^(http|blob:)/.test(url));
+        if (image.tagName === 'VIDEO' && !image.videoWidth) learnShape(image, urls);
+        const id = urls.map((url) => askPage(`owner ${url}`)).find(Boolean);
+        if (id) {
+          if (playerOf(image)) players.set(playerOf(image), id);
+          const area = image.closest('.b-post, .b-chat__message, [role="dialog"], .pswp');
+          found.push({ id, image, link: area || areaAround(image) });
+        } else if (image.tagName === 'VIDEO') unknown.push(image);
+      }
+      // Those belong to the same post as the still picture next to them.
+      for (const image of unknown) {
+        const link = areaAround(image);
+        const player = players.get(playerOf(image));
+        const ids = new Set(player ? [player] : found.filter((item) => link.contains(item.image)).map((item) => item.id));
+        if (ids.size === 1) found.push({ id: [...ids][0], image, link });
+      }
+      // The same picture can be stacked: a video, its still picture and a copy that fills the
+      // space around it. Keep one, the video or else the one that is shown whole.
+      const rank = ({ image }) =>
+        image.tagName === 'VIDEO' ? 0 : getComputedStyle(image).objectFit === 'contain' ? 1 : 2;
+      const kept = [];
+      for (const item of found.sort((a, b) => rank(a) - rank(b))) {
+        const { left, top, width, height } = item.image.getBoundingClientRect();
+        const x = left + width / 2;
+        const y = top + height / 2;
+        const same = kept.find(({ id, image }) => {
+          const area = image.getBoundingClientRect();
+          return id === item.id && x > area.left && x < area.right && y > area.top && y < area.bottom;
+        });
+        if (!same) kept.push(item);
+        else if (same.image.tagName === 'VIDEO' && !same.image.videoWidth && !shapes.has(same.image) && item.image.naturalWidth) {
+          shapes.set(same.image, { width: item.image.naturalWidth, height: item.image.naturalHeight });
+        }
+      }
+      return kept;
+    },
+    async get(id) {
+      const post = askPage(`post ${id}`);
+      if (!post) throw new Error('Refresh the page and try again.');
+      const files = post.media.filter((file) => file.url);
+      const missing = post.media.length - files.length;
+      if (!files.length) throw new Error('This is locked for your account or copy-protected, so it cannot be saved.');
+      if (missing) toast(`${missing} locked or copy-protected ${missing === 1 ? 'file was' : 'files were'} left out.`);
+      return { files, artist: [post.artist] };
+    },
+  };
+
+  const reddit = {
+    find() {
+      const found = [];
+      const seen = 'img[src^="https://preview.redd.it/"], img[src^="https://i.redd.it/"], shreddit-player, shreddit-player-2';
+      for (const post of document.querySelectorAll('shreddit-post[id^="t3_"]')) {
+        for (const image of post.querySelectorAll(seen)) {
+          // Skip the blurred copy behind narrow pictures.
+          if (image.matches('.post-background-image-filter')) continue;
+          found.push({ id: post.id.slice(3), image, link: post });
+        }
+      }
+      return found;
+    },
+    async get(id) {
+      const [page] = await getJSON(`/comments/${id}.json?raw_json=1`);
+      const shown = page.data.children[0].data;
+      const post = shown.crosspost_parent_list?.[0] || shown;
+      const info = { artist: [shown.author], title: shown.title };
+      const pictures = post.media_metadata || {};
+      const order = post.gallery_data?.items.map((item) => item.media_id) || Object.keys(pictures);
+      const files = order
+        .filter((name) => pictures[name]?.status === 'valid' && /^image\//.test(pictures[name].m))
+        .map((name) => {
+          const ext = pictures[name].m.split('/')[1].replace('jpeg', 'jpg');
+          return { url: `https://i.redd.it/${name}.${ext}`, ext, preview: pictures[name].p?.[0]?.u };
+        });
+      if (files.length) return { ...info, files };
+
+      const video = (post.secure_media || post.media)?.reddit_video;
+      if (video) {
+        // Reddit keeps sound apart from the picture, except in the files its own player offers.
+        const player = '[packaged-media-json]';
+        const offered =
+          document.querySelector(`shreddit-post[id="t3_${id}"] ${player}`) ||
+          (await getDoc(shown.permalink).catch(() => null))?.querySelector(player);
+        let whole = [];
+        try {
+          whole = JSON.parse(offered.getAttribute('packaged-media-json')).playbackMp4s.permutations
+            .map(({ source }) => source)
+            .sort((a, b) => b.dimensions.height - a.dimensions.height);
+        } catch { /* not offered */ }
+        if (!whole.length && video.has_audio) toast('Reddit only offered this video without sound.');
+        return { ...info, files: [{ url: whole[0]?.url || video.fallback_url, ext: 'mp4' }] };
+      }
+      const url = post.url_overridden_by_dest || post.url;
+      if (!/^https:\/\/i\.redd\.it\//.test(url)) {
+        throw new Error('This post links to another site, so Reddit has no file for it.');
+      }
+      return { ...info, files: [{ url }] };
+    },
+  };
+
+  const patreon = {
+    link: /\/posts\/(?:[^/?#]*-)?(\d+)/,
+    // Pictures are often not links, so look for the post link closest to each one.
+    find() {
+      const pageId = postIdFrom(location.href);
+      const found = [];
+      for (const image of document.querySelectorAll('img[src*="patreonusercontent.com/"], video')) {
+        const { width, height } = image.getBoundingClientRect();
+        if (width < 120 || height < 120) continue; // profile pictures
+        let ids = new Set();
+        let area = image;
+        while (!ids.size && area.parentElement && area !== document.body) {
+          area = area.parentElement;
+          const links = area.matches('a[href]') ? [area] : area.querySelectorAll('a[href*="/posts/"]');
+          ids = new Set([...links].map((a) => postIdFrom(a.href)).filter(Boolean));
+        }
+        const id = ids.size === 1 ? [...ids][0] : pageId;
+        if (id) found.push({ id, image, link: area });
+      }
+      return found;
+    },
+    async get(id) {
+      const params = new URLSearchParams({
+        include: 'attachments_media,campaign,images,media,user',
+        'fields[campaign]': 'name',
+        'fields[media]': 'download_url,file_name,image_urls,mimetype',
+        'fields[post]': 'current_user_can_view,image,post_file,post_metadata,post_type,title',
+        'fields[user]': 'full_name',
+        'json-api-use-default-includes': 'false',
+        'json-api-version': '1.0',
+      });
+      const { data: post, included = [] } = await getJSON(`/api/posts/${id}?${params}`);
+      const { attributes, relationships = {} } = post;
+      if (attributes.current_user_can_view === false) {
+        throw new Error('This post is locked for your account.');
+      }
+      const linked = (name) => [relationships[name]?.data].flat().filter(Boolean).map((item) => item.id);
+      const media = new Map(included.filter((item) => item.type === 'media').map((item) => [item.id, item.attributes]));
+      const order = [
+        ...(attributes.post_metadata?.image_order || []).map(String),
+        ...linked('images'), ...linked('media'), ...linked('attachments_media'),
+      ];
+      const files = [...new Set(order)].map((name) => media.get(name)).filter(Boolean)
+        .map(({ download_url: original, file_name: name, image_urls: sizes, mimetype }) => ({
+          url: original || sizes?.original,
+          ext: extFromUrl(name || ''),
+          isMedia: /^(image|video)\//.test(mimetype) || Boolean(extFromUrl(name || '')),
+          preview: sizes?.thumbnail || sizes?.default,
+        }))
+        .filter(({ url, isMedia }) => url && isMedia && !/\.m3u8/.test(url));
+      if (!files.length) {
+        const { post_file: file, image } = attributes;
+        const isStream = /\.m3u8/.test(file?.url);
+        if (isStream) throw new Error('Patreon only streams this video, so there is no file to save.');
+        files.push({ url: file?.url || image?.large_url, ext: extFromUrl(file?.name || '') });
+      }
+      const nameOf = (type) => included.find((item) => item.type === type)?.attributes;
+      return {
+        files,
+        artist: [nameOf('campaign')?.name || nameOf('user')?.full_name],
+        title: attributes.title,
+      };
     },
   };
 
@@ -409,6 +618,10 @@
     'rule34.paheal.net': ['paheal', paheal],
     'rule34.us': ['rule34us', rule34us],
     'x.com': ['twitter', twitter],
+    'www.reddit.com': ['reddit', reddit],
+    'www.patreon.com': ['patreon', patreon],
+    'onlyfans.com': ['onlyfans', subscription],
+    'fansly.com': ['fansly', subscription],
     'www.sankakucomplex.com': ['sankaku', sankaku],
     'sankaku.app': ['sankaku', sankaku],
   };
@@ -488,9 +701,10 @@
   );
   const settings = settingsFor(readSettings(stored.settings), siteName);
   chrome.storage.onChanged.addListener((changes) => {
-    if (!changes.settings) return;
-    Object.assign(settings, settingsFor(readSettings(changes.settings.newValue), siteName));
-    adjustButtons();
+    if (changes.settings) {
+      Object.assign(settings, settingsFor(readSettings(changes.settings.newValue), siteName));
+      adjustButtons();
+    }
     for (const [key, { newValue }] of Object.entries(changes)) {
       if (!key.startsWith(donePrefix)) continue;
       const id = key.slice(donePrefix.length);
@@ -959,7 +1173,8 @@
       closeMenu();
       return;
     }
-    const origin = host.getBoundingClientRect();
+    const { position } = button.style; // held to the screen or the page, like its button
+    const origin = position === 'fixed' ? { left: 0, top: 0 } : host.getBoundingClientRect();
     const box = button.getBoundingClientRect();
     const viewWidth = document.documentElement.clientWidth;
     const alignRight = button.classList.contains('right');
@@ -967,6 +1182,7 @@
     const left = Math.max(8, Math.min(wanted, viewWidth - width - 8));
     menu.up ??= box.top + height > window.innerHeight && box.bottom - height > 0;
     const top = menu.up ? box.bottom - height : box.top;
+    element.style.position = position;
     element.style.left = `${left - origin.left}px`;
     element.style.top = `${top - origin.top}px`;
   }
@@ -1156,11 +1372,24 @@
     return images;
   }
 
+  // Where the picture itself is on screen. A tall video in a wide player has empty space
+  // on both sides, which does not count.
+  function shownBox(image) {
+    const box = image.getBoundingClientRect();
+    const width = image.videoWidth || image.naturalWidth || shapes.get(image)?.width;
+    const height = image.videoHeight || image.naturalHeight || shapes.get(image)?.height;
+    if (!width || !height || !['contain', 'scale-down'].includes(getComputedStyle(image).objectFit)) return box;
+    const zoom = Math.min(box.width / width, box.height / height);
+    const spare = { x: box.width - width * zoom, y: box.height - height * zoom };
+    if (spare.x < 2 && spare.y < 2) return box;
+    return new DOMRect(box.x + spare.x / 2, box.y + spare.y / 2, width * zoom, height * zoom);
+  }
+
   // How round the image looks at the corner its button sits in. The rounding may come from
   // the image itself or from a box around it that cuts its corners off or outlines them.
   // That box can be far up: X wraps its videos in many layers.
   function cornerRadius(image, side) {
-    const box = image.getBoundingClientRect();
+    const box = shownBox(image);
     let radius = 0;
     for (let el = image; el && el !== document.body; el = el.parentElement) {
       const style = getComputedStyle(el);
@@ -1225,9 +1454,17 @@
     const top = stack[0];
     if (site.find) {
       // `link` is the whole post here, so also check that the image itself reaches this spot.
-      const parent = image.parentElement;
+      // Pictures that ignore the mouse are not in `stack`, but the boxes around them are.
+      const box = image.getBoundingClientRect();
+      const around = [image];
+      for (let el = image.parentElement; el && el !== link.parentElement; el = el.parentElement) {
+        const area = el.getBoundingClientRect();
+        const fits = Math.abs(area.right - box.right) < 4 && Math.abs(area.left - box.left) < 4 &&
+          Math.abs(area.top - box.top) < 4;
+        if (around.length < 3 || fits) around.push(el);
+      }
       return link.contains(top || null) &&
-        [image, parent, parent?.parentElement].some((el) => stack.includes(el));
+        around.some((el) => stack.includes(el));
     }
     return Boolean(top) && (link.contains(top) || Boolean(link.parentElement?.contains(top)));
   }
@@ -1236,6 +1473,25 @@
   function place() {
     placeButtons();
     placeMenu();
+  }
+
+  // Some pictures stay put while the page scrolls, such as those in a side column. Their
+  // buttons are held to the screen instead of the page, so they do not drift along with it.
+  function staysPut(image, thumb, top) {
+    const { scrollY } = window;
+    if (thumb.pinned === undefined) {
+      thumb.pinned = false;
+      for (let el = image; el && el !== document.body && !thumb.pinned; el = el.parentElement) {
+        const { position, top: stop } = getComputedStyle(el);
+        thumb.pinned = position === 'fixed' ||
+          (position === 'sticky' && Math.abs(el.getBoundingClientRect().top - parseFloat(stop)) < 1);
+      }
+    } else if (scrollY !== thumb.scrollY) {
+      // Did it move along with the page since last time?
+      thumb.pinned = Math.abs(top - thumb.top) < Math.abs(scrollY - thumb.scrollY) / 2;
+    }
+    Object.assign(thumb, { top, scrollY });
+    return thumb.pinned;
   }
 
   function placeButtons() {
@@ -1247,8 +1503,9 @@
     const keepIn = (x, button) =>
       Math.min(x, button.classList.contains('right') ? viewWidth : viewWidth - button.offsetWidth * scale);
 
-    for (const [image, { link, button, radius }] of thumbs) {
-      const box = image.getBoundingClientRect();
+    for (const [image, thumb] of thumbs) {
+      const { link, button, radius } = thumb;
+      const box = shownBox(image);
       const inset = matchCorner(button, radius, thumbsOnLeft ? 'left' : 'right', 4);
       const x = thumbsOnLeft ? box.left + inset : box.right - inset;
       const y = box.top + inset;
@@ -1256,17 +1513,20 @@
         box.width >= 40 && box.height >= 40 && box.bottom > 0 && box.top < viewHeight &&
         // Keep an open menu's button steady even if something passes over it.
         (menu?.button === button || cornerVisible(link, image, thumbsOnLeft ? x + 12 : x - 12, Math.min(Math.max(y + 12, 1), viewHeight - 1)));
-      moves.push([button, visible, keepIn(x + shift.x, button) - origin.left, y + shift.y - origin.top]);
+      const pinned = staysPut(image, thumb, box.top);
+      const from = pinned ? { left: 0, top: 0 } : origin;
+      moves.push([button, visible, pinned, keepIn(x + shift.x, button) - from.left, y + shift.y - from.top]);
     }
-    for (const [button, visible, x, y] of moves) {
+    for (const [button, visible, pinned, x, y] of moves) {
       button.hidden = !visible;
+      button.style.position = pinned ? 'fixed' : 'absolute';
       button.style.left = `${x}px`;
       button.style.top = `${y}px`;
     }
 
     pageButton.hidden = !pageButton.dataset.post;
     if (pageButton.hidden) return;
-    const box = mainMedia?.isConnected ? mainMedia.getBoundingClientRect() : null;
+    const box = mainMedia?.isConnected ? shownBox(mainMedia) : null;
     if (!box || !box.width) {
       // No image found (yet): fall back to the corner of the window.
       pageButton.style.position = 'fixed';
@@ -1310,6 +1570,7 @@
   scan();
   new MutationObserver(queueScan).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('load', queueScan, true); // images finishing loading
+  document.addEventListener('loadedmetadata', queueScan, true); // videos getting their shape
   document.addEventListener('scroll', queuePlace, { capture: true, passive: true });
   window.addEventListener('resize', queuePlace);
   setInterval(scan, 1000); // catches address changes and late layout shifts
