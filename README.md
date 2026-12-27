@@ -31,7 +31,7 @@ the subscription sites only work with what your own account can already open. lo
 
 ## how to install
 
-1. download this repo (green **code** button, then **download zip**) and unzip it somewhere you'll keep it
+1. download this repo (code button in the top right, then **download zip**) and unzip it somewhere
 2. go to `chrome://extensions` and turn on **developer mode** in the top right
 3. click **load unpacked** and pick the folder
 
