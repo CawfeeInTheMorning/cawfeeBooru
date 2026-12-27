@@ -6,6 +6,13 @@ const REFERERS = {
   'rule34.xxx': 'https://rule34.xxx/',
   'pawchive.pw': 'https://pawchive.pw/',
   'kemono.cr': 'https://kemono.cr/',
+  'coomer.st': 'https://coomer.st/',
+  'nhentai.to': 'https://nhentai.to/',
+  'hentaienvy.com': 'https://hentaienvy.com/',
+  'zerochan.net': 'https://www.zerochan.net/',
+  'subscribestar.com': 'https://www.subscribestar.com/',
+  'subscribestar.adult': 'https://www.subscribestar.adult/',
+  'd3ts7pb9ldoin4.cloudfront.net': 'https://www.subscribestar.com/', // subscribestar's files
   'donmai.us': 'https://danbooru.donmai.us/',
   'yande.re': 'https://yande.re/',
   'konachan.com': 'https://konachan.com/',

@@ -36,8 +36,10 @@ const SITE_LIST = {
   safebooru: ['safebooru', 'safebooru.org'],
   sakugabooru: ['sakugabooru', 'www.sakugabooru.com'],
   sankaku: ['sankaku', 'www.sankakucomplex.com', 'sankaku.app'],
+  subscribestar: ['subscribestar', 'www.subscribestar.com', 'subscribestar.com', 'www.subscribestar.adult', 'subscribestar.adult'],
   twitter: ['x (twitter)', 'x.com'],
   'yande.re': ['yande.re', 'yande.re'],
+  zerochan: ['zerochan', 'www.zerochan.net'],
 };
 
 // the saved settings, complete and in today's form.

@@ -597,6 +597,116 @@
     },
   };
 
+const nhentai = {
+  link: /\/(?:g|gallery)\/(\d+)/,
+  async get(id) {
+    const doc = await getDoc(`/g/${id}/`);
+    const title =
+      doc.querySelector('#info h1, h1.title, meta[property="og:title"]')?.textContent?.trim() ||
+      doc.querySelector('meta[property="og:title"]')?.content;
+    const artist = texts(doc, 'a[href*="/artist/"] .name, a[href*="/artist/"]');
+    const character = texts(doc, 'a[href*="/character/"] .name, a[href*="/character/"]');
+    const thumbs = [...doc.querySelectorAll('.thumb-container img, .gallerythumb img, a[href*="/g/"] img')];
+    const files = [];
+    const seen = new Set();
+    for (const img of thumbs) {
+      const raw = img.getAttribute('data-src') || img.getAttribute('src') || img.currentSrc || img.src;
+      if (!raw) continue;
+      const abs = new URL(raw, location.href).href;
+      const full = abs
+        .replace(/\/(\d+)t\.([a-z]+)(?=\?|$)/i, '/$1.$2')
+        .replace(/t(\d+)\./i, 'i$1.');
+      if (seen.has(full)) continue;
+      seen.add(full);
+      files.push({ url: full, preview: abs });
+    }
+    return { files, artist, character, title };
+  },
+};
+
+const hentaienvy = {
+  link: /\/(?:gallery|post|view|p)\/(\d+)/,
+  async get(id) {
+    const postUrl = findPostHref(id) || location.href;
+    const doc = await getDoc(postUrl);
+    const title =
+      doc.querySelector('h1, meta[property="og:title"]')?.textContent?.trim() ||
+      doc.querySelector('meta[property="og:title"]')?.content;
+    const seen = new Set();
+    const files = [];
+    for (const a of doc.querySelectorAll('a[href]')) {
+      const href = a.getAttribute('href') || '';
+      if (!MEDIA_URL.test(href) && !MEDIA_URL.test(a.href)) continue;
+      const abs = new URL(stripThumbUrl(href || a.href), postUrl).href;
+      if (seen.has(abs)) continue;
+      seen.add(abs);
+      const img = a.querySelector('img');
+      const preview = img ? new URL(img.getAttribute('src') || img.src, postUrl).href : abs;
+      files.push({ url: abs, preview });
+    }
+    if (!files.length) {
+      for (const el of doc.querySelectorAll('img[src], video source[src], video[src]')) {
+        const raw = el.getAttribute('src') || el.currentSrc || el.src;
+        if (!raw) continue;
+        const abs = new URL(stripThumbUrl(raw), postUrl).href;
+        if (!MEDIA_URL.test(abs) || seen.has(abs)) continue;
+        seen.add(abs);
+        files.push({ url: abs, preview: abs });
+      }
+    }
+    return { files, title };
+  },
+};
+
+  const zerochan = {
+    link: /^\/(\d+)(?:[?#]|$)/,
+    async get(id) {
+      const doc = await getDoc(`/${id}`);
+      const original = doc.querySelector('#large a.preview[href], #large a[href*="static.zerochan.net"]');
+      const names = (type) => texts(doc, `#tags li.${type} > a`);
+      return {
+        files: [{ url: original?.href }],
+        artist: names('mangaka'),
+        character: names('character'),
+        title: doc.querySelector('#tags li.primary')?.dataset.tag,
+      };
+    },
+  };
+
+  // each post lists its files in a data-gallery attribute. locked ones only have blurred copies.
+  const subscribestar = {
+    link: /^\/posts\/(\d+)/,
+    find() {
+      const found = [];
+      const seen = '[data-gallery] .preview-img, .attachment img, .attachment video';
+      for (const post of document.querySelectorAll('.post[data-id]')) {
+        if (post.querySelector('.post-body.is-locked')) continue;
+        for (const image of post.querySelectorAll(seen)) found.push({ id: post.dataset.id, image, link: post });
+      }
+      return found;
+    },
+    async get(id) {
+      const doc = await getDoc(`/posts/${id}`);
+      const post = doc.querySelector(`.post[data-id="${id}"]`) || doc;
+      const listed = [...post.querySelectorAll('[data-gallery]')]
+        .flatMap((gallery) => JSON.parse(gallery.dataset.gallery));
+      const files = listed
+        .filter(({ type, url }) => ['image', 'video'].includes(type) && url && !url.includes('/previews_v2/'))
+        .map(({ original_filename: name, url, gallery_preview_url: small, preview_url: preview }) => ({
+          url: new URL(url, location.href).href,
+          ext: extFromUrl(name || ''),
+          preview: small || preview,
+        }));
+      if (listed.length && !files.length) throw new Error('This post is locked for your account.');
+      const heading = doc.querySelector('meta[property="og:title"]')?.content;
+      return {
+        files,
+        artist: [/^Post by (.+) on SubscribeStar/i.exec(heading)?.[1]],
+        title: post.querySelector('h1, h2')?.textContent.trim(),
+      };
+    },
+  };
+
   const SITES = {
     'www.pixiv.net': ['pixiv', pixiv],
     'rule34.xxx': ['rule34', gelbooruStyle],
@@ -605,6 +715,14 @@
     'danbooru.donmai.us': ['danbooru', danbooru],
     'pawchive.pw': ['pawchive', pawchive],
     'kemono.cr': ['kemono', kemono],
+    'coomer.st': ['coomer', kemono],
+    'nhentai.to': ['nhentai', nhentai],
+    'hentaienvy.com': ['hentaienvy', hentaienvy],
+    'www.zerochan.net': ['zerochan', zerochan],
+    'www.subscribestar.com': ['subscribestar', subscribestar],
+    'subscribestar.com': ['subscribestar', subscribestar],
+    'www.subscribestar.adult': ['subscribestar', subscribestar],
+    'subscribestar.adult': ['subscribestar', subscribestar],
     'yande.re': ['yande.re', moebooru],
     'konachan.com': ['konachan', moebooru],
     'konachan.net': ['konachan', moebooru],
@@ -1364,7 +1482,7 @@
     const images = [];
     for (const link of document.querySelectorAll('a[href]')) {
       const id = postIdFrom(link.href);
-      if (!id || id === pageId) continue;
+      if (!id || id === pageId || /^(prev|next)$/.test(link.rel)) continue; // arrows are not images
       const image =
         link.querySelector('img, video, canvas') || (link.textContent.trim() ? null : link);
       if (image) images.push({ id, image, link }); // otherwise it is a plain text link
