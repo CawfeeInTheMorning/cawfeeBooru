@@ -566,72 +566,6 @@
     },
   };
 
-  const kemono = {
-  link: /\/(?:[^/]+\/user\/[^/]+\/post\/([^/?#]+)|posts?\/([^/?#]+))/i,
-  matchId(path) {
-    const m = this.link.exec(path);
-    return m ? (m[1] || m[2] || null) : null;
-  },
-  async get(id) {
-    const postUrl = findPostHref(id) || (location.pathname.includes('/post/') ? location.href : null);
-    const targetPath = postUrl ? new URL(postUrl, location.href).pathname : location.pathname;
-    const match = /\/([^/]+)\/user\/([^/]+)\/post\/([^/?#]+)/.exec(targetPath);
-    if (match) {
-      const [, service, creator, postId] = match;
-      const data = await getJSON(`/api/v1/${service}/user/${creator}/post/${postId}`).catch(() => null);
-      const post = data?.post || data;
-      if (post) {
-        const raw = [post.file, ...(post.attachments || [])].filter(Boolean);
-        const files = raw
-          .map((item) => {
-            const path = typeof item === 'string' ? item : (item.path || item.url);
-            if (!path) return null;
-            const base = item?.server || location.origin;
-            const url = path.startsWith('http')
-              ? path
-              : `${base.replace(/\/$/, '')}/data${path.startsWith('/') ? '' : '/'}${path}`;
-            return { url };
-          })
-          .filter(Boolean);
-        if (files.length) {
-          return { files, artist: [post.user || creator], title: post.title };
-        }
-      }
-    }
-    if (!postUrl) {
-      throw new Error('Could not find the full post link on this page. Open the post and try again.');
-    }
-    return pawchive.get(id);
-  },
-};
-
-const nhentai = {
-  link: /\/(?:g|gallery)\/(\d+)/,
-  async get(id) {
-    const doc = await getDoc(`/g/${id}/`);
-    const title =
-      doc.querySelector('#info h1, h1.title, meta[property="og:title"]')?.textContent?.trim() ||
-      doc.querySelector('meta[property="og:title"]')?.content;
-    const artist = texts(doc, 'a[href*="/artist/"] .name, a[href*="/artist/"]');
-    const character = texts(doc, 'a[href*="/character/"] .name, a[href*="/character/"]');
-    const thumbs = [...doc.querySelectorAll('.thumb-container img, .gallerythumb img, a[href*="/g/"] img')];
-    const files = [];
-    const seen = new Set();
-    for (const img of thumbs) {
-      const raw = img.getAttribute('data-src') || img.getAttribute('src') || img.currentSrc || img.src;
-      if (!raw) continue;
-      const abs = new URL(raw, location.href).href;
-      const full = abs
-        .replace(/\/(\d+)t\.([a-z]+)(?=\?|$)/i, '/$1.$2')
-        .replace(/t(\d+)\./i, 'i$1.');
-      if (seen.has(full)) continue;
-      seen.add(full);
-      files.push({ url: full, preview: abs });
-    }
-    return { files, artist, character, title };
-  },
-};
-
 const hentaienvy = {
   link: /\/(?:gallery|post|view|p)\/(\d+)/,
   async get(id) {
@@ -722,9 +656,6 @@ const hentaienvy = {
     'gelbooru.com': ['gelbooru', gelbooruStyle],
     'danbooru.donmai.us': ['danbooru', danbooru],
     'pawchive.pw': ['pawchive', pawchive],
-    'kemono.cr': ['kemono', kemono],
-    'coomer.st': ['coomer', kemono],
-    'nhentai.to': ['nhentai', nhentai],
     'hentaienvy.com': ['hentaienvy', hentaienvy],
     'www.zerochan.net': ['zerochan', zerochan],
     'www.subscribestar.com': ['subscribestar', subscribestar],

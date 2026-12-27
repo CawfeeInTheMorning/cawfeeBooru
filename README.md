@@ -25,7 +25,7 @@ i made it for myself because the script i was using broke. now it does a lot mor
 
 **subscriptions:** patreon, subscribestar, onlyfans, fansly
 
-**archives:** kemono, pawchive
+**archives:** pawchive
 
 the subscription sites only work with what your own account can already open. locked posts and copy-protected videos get skipped, so you'll need to actually be subscribed. please don't repost what you save, support the people making it!
 

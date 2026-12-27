@@ -21,7 +21,6 @@ const SITE_LIST = {
   e926: ['e926', 'e926.net'],
   fansly: ['fansly', 'fansly.com'],
   gelbooru: ['gelbooru', 'gelbooru.com'],
-  kemono: ['kemono', 'kemono.cr'],
   konachan: ['konachan', 'konachan.com', 'konachan.net'],
   nijie: ['nijie', 'nijie.info'],
   onlyfans: ['onlyfans', 'onlyfans.com'],
