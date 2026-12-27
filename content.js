@@ -567,35 +567,43 @@
   };
 
   const kemono = {
-    link: /\/(?:[^/]+\/user\/[^/]+\/post\/([^/?#]+)|posts?\/([^/?#]+))/i,
-    matchId(path) {
-      const m = this.link.exec(path);
-      return m ? (m[1] || m[2] || null) : null;
-    },
-    async get(id) {
-      const postUrl = findPostHref(id);
-      const targetPath = postUrl ? new URL(postUrl, location.href).pathname : location.pathname;
-      const match = /\/([^/]+)\/user\/([^/]+)\/post\/([^/?#]+)/.exec(targetPath);
-      if (match) {
-        const [, service, creator, postId] = match;
-        const data = await getJSON(`/api/v1/${service}/user/${creator}/post/${postId}`).catch(() => null);
-        const post = data?.post || data;
-        if (post) {
-          const raw = [post.file, ...(post.attachments || [])].filter(Boolean);
-          const files = raw
-            .map((item) => item.path || item.url)
-            .filter(Boolean)
-            .map((path) => ({
-              url: path.startsWith('http') ? path : `${location.origin}/data${path.startsWith('/') ? '' : '/'}${path}`,
-            }));
-          if (files.length) {
-            return { files, artist: [post.user || creator], title: post.title };
-          }
+  link: /\/(?:[^/]+\/user\/[^/]+\/post\/([^/?#]+)|posts?\/([^/?#]+))/i,
+  matchId(path) {
+    const m = this.link.exec(path);
+    return m ? (m[1] || m[2] || null) : null;
+  },
+  async get(id) {
+    const postUrl = findPostHref(id) || (location.pathname.includes('/post/') ? location.href : null);
+    const targetPath = postUrl ? new URL(postUrl, location.href).pathname : location.pathname;
+    const match = /\/([^/]+)\/user\/([^/]+)\/post\/([^/?#]+)/.exec(targetPath);
+    if (match) {
+      const [, service, creator, postId] = match;
+      const data = await getJSON(`/api/v1/${service}/user/${creator}/post/${postId}`).catch(() => null);
+      const post = data?.post || data;
+      if (post) {
+        const raw = [post.file, ...(post.attachments || [])].filter(Boolean);
+        const files = raw
+          .map((item) => {
+            const path = typeof item === 'string' ? item : (item.path || item.url);
+            if (!path) return null;
+            const base = item?.server || location.origin;
+            const url = path.startsWith('http')
+              ? path
+              : `${base.replace(/\/$/, '')}/data${path.startsWith('/') ? '' : '/'}${path}`;
+            return { url };
+          })
+          .filter(Boolean);
+        if (files.length) {
+          return { files, artist: [post.user || creator], title: post.title };
         }
       }
-      return pawchive.get(id);
-    },
-  };
+    }
+    if (!postUrl) {
+      throw new Error('Could not find the full post link on this page. Open the post and try again.');
+    }
+    return pawchive.get(id);
+  },
+};
 
 const nhentai = {
   link: /\/(?:g|gallery)\/(\d+)/,

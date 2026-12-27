@@ -7,6 +7,8 @@ const REFERERS = {
   'pawchive.pw': 'https://pawchive.pw/',
   'kemono.cr': 'https://kemono.cr/',
   'coomer.st': 'https://coomer.st/',
+  'img.coomer.st': 'https://coomer.st/',
+  'n2.coomer.st': 'https://coomer.st/',
   'nhentai.to': 'https://nhentai.to/',
   'hentaienvy.com': 'https://hentaienvy.com/',
   'zerochan.net': 'https://www.zerochan.net/',
