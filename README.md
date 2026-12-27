@@ -8,6 +8,7 @@ A Chrome extension that adds one-click, original-quality download buttons to boo
 - On posts with several images (Pixiv, Nijie, X), a menu to save them all or pick just one
 - Turns Pixiv animations into `.webm` videos
 - Custom file names and optional sorting into folders (click the toolbar icon)
+- Every setting, such as the button position and size, works for all sites at once or for each site
 
 ## Install
 
@@ -33,7 +34,7 @@ Konachan, Sakugabooru, e621, e926, e6ai, blep.art, Nijie, Sankaku, X (Twitter)
 | `settings.html`, `settings.js`, `defaults.js` | The settings popup |
 
 To add a site that runs the same software as a supported one, add it to `SITES` in `content.js`,
-`REFERERS` in `background.js`, and both site lists in `manifest.json`.
+`SITE_LIST` in `defaults.js`, `REFERERS` in `background.js`, and both site lists in `manifest.json`.
 
 ## Credits
 

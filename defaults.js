@@ -4,4 +4,52 @@ const DEFAULT_SETTINGS = {
   useFolders: false,
   folder: '{site}/{artist}',
   convertPixivAnimations: true,
+  // Where the button sits (pixels right and down from its usual spot) and its size (percent).
+  x: 0,
+  y: 0,
+  scale: 100,
+  // The values above count for every site. This holds what a site has different: name -> values.
+  sites: {},
 };
+
+// The sites in the settings menu: name used in content.js -> title, addresses.
+const SITE_LIST = {
+  blep: ['blep.art', 'blep.art'],
+  danbooru: ['danbooru', 'danbooru.donmai.us'],
+  e621: ['e621', 'e621.net'],
+  e6ai: ['e6ai', 'e6ai.net'],
+  e926: ['e926', 'e926.net'],
+  gelbooru: ['gelbooru', 'gelbooru.com'],
+  kemono: ['kemono', 'kemono.cr'],
+  konachan: ['konachan', 'konachan.com', 'konachan.net'],
+  nijie: ['nijie', 'nijie.info'],
+  pawchive: ['pawchive', 'pawchive.pw'],
+  pixiv: ['pixiv', 'www.pixiv.net'],
+  paheal: ['rule34 paheal', 'rule34.paheal.net'],
+  rule34us: ['rule34.us', 'rule34.us'],
+  rule34: ['rule34.xxx', 'rule34.xxx'],
+  rule34vault: ['rule34vault', 'rule34vault.com'],
+  safebooru: ['safebooru', 'safebooru.org'],
+  sakugabooru: ['sakugabooru', 'www.sakugabooru.com'],
+  sankaku: ['sankaku', 'www.sankakucomplex.com', 'sankaku.app'],
+  twitter: ['x (twitter)', 'x.com'],
+  'yande.re': ['yande.re', 'yande.re'],
+};
+
+// The saved settings, complete and in today's form.
+function readSettings(saved) {
+  const { button, ...settings } = structuredClone({ ...DEFAULT_SETTINGS, ...saved });
+  if (button) {
+    // Saved while only the button had settings for each site.
+    Object.assign(settings, button.all);
+    settings.sites = button.sites;
+  }
+  if (!settings.convertPixivAnimations) {
+    // Used to be one setting for everything. Now it belongs to Pixiv.
+    settings.convertPixivAnimations = true;
+    settings.sites.pixiv = { convertPixivAnimations: false, ...settings.sites.pixiv };
+  }
+  return settings;
+}
+
+const settingsFor = ({ sites, ...all }, site) => ({ ...all, ...sites[site] });

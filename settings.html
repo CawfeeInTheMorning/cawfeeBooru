@@ -3,23 +3,124 @@
 <meta charset="utf-8">
 <title>cawfeeBooru settings</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { width: 320px; margin: 0; padding: 16px; font: 14px/1.4 system-ui, sans-serif; }
-  h1 { font-size: 16px; margin: 0 0 14px; }
-  label { display: block; margin-bottom: 14px; }
-  input[type=text] { box-sizing: border-box; width: 100%; margin-top: 4px; padding: 7px 8px; font: 13px ui-monospace, Consolas, monospace; }
-  .check { display: flex; gap: 8px; align-items: flex-start; }
-  small { display: block; opacity: .75; }
+  :root {
+    color-scheme: light dark;
+    --line: light-dark(#d5dbe3, #3a4049); --soft: light-dark(#5a6573, #a3adba);
+    --field: light-dark(#fff, #15181c); --page: light-dark(#f6f8fb, #1e2227);
+    --text: light-dark(#111, #eef2f6); --blue: #3d9bff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    display: grid; grid-template-columns: 158px 1fr; width: 540px; height: 540px; margin: 0;
+    background: var(--page); color: var(--text); font: 14px/1.4 system-ui, sans-serif;
+  }
+  /* The site list on the left is always dark, whatever the rest of the menu uses. */
+  nav { display: flex; flex-direction: column; min-height: 0; color-scheme: dark; background: #000; color: #fff; }
+  header { display: flex; align-items: center; gap: 8px; padding: 12px; }
+  header img { width: 26px; height: 26px; }
+  h1 { margin: 0; font-size: 15px; line-height: 1; }
+  #sites { flex: 1; min-height: 0; overflow-y: scroll; }
+  #sites::-webkit-scrollbar { width: 8px; }
+  #sites::-webkit-scrollbar-track { background: #1c1c1e; }
+  #sites::-webkit-scrollbar-thumb { border-radius: 0; background: var(--blue); }
+  #sites::-webkit-scrollbar-thumb:hover { background: #1f87f5; }
+  #sites label { position: relative; display: block; padding: 0 12px; color: #b8b8bc; font-size: 13px; line-height: 32px; cursor: pointer; }
+  #sites label:hover { background: #1c1c1e; color: #fff; }
+  /* The chosen site looks like the loading bar: blue that breaks up into pixels. Each site has its own pattern, set in settings.js. */
+  #sites label:has(:checked) {
+    background: var(--dither) right / 48px 32px no-repeat, linear-gradient(90deg, var(--blue) calc(100% - 48px), #000 0);
+    color: #111; font-weight: 600; image-rendering: pixelated;
+  }
+  #sites label:has(:focus-visible) { outline: 2px solid #fff; outline-offset: -2px; }
+  #sites input { position: absolute; opacity: 0; pointer-events: none; }
+  main { padding: 12px 16px; overflow-y: auto; }
+  .title { display: flex; justify-content: space-between; align-items: center; height: 26px; }
+  .title h2 { font-size: 18px; }
+  #saved { color: var(--soft); font-size: 12px; }
+  section { margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  h2 { margin: 0; font-size: 14px; }
+  input[type=text], input[type=number] {
+    width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 0;
+    background: var(--field); color: inherit; font: inherit;
+  }
+  input[type=text] { margin-top: 4px; font: 13px ui-monospace, Consolas, monospace; }
+  input:disabled { opacity: .5; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+  /* Sliders that fill up like the loading bar. --bar is drawn in settings.js. */
+  input[type=range] { appearance: none; height: 18px; border: 1px solid var(--line); background: var(--field); cursor: ew-resize; }
+  input[type=range]:hover { border-color: var(--blue); }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 16px; background: var(--bar) 0 0 / auto 16px no-repeat; image-rendering: pixelated;
+  }
+  input[type=range]::-webkit-slider-thumb { appearance: none; width: 10px; height: 16px; }
+  input[type=checkbox] {
+    appearance: none; flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin: 2px 0 0;
+    border: 1px solid var(--soft); background: var(--field); cursor: pointer;
+  }
+  input[type=checkbox]:hover { border-color: var(--blue); }
+  input[type=checkbox]:checked { border-color: var(--blue); background: var(--blue); }
+  /* Square check boxes, with the shape of icons/check.svg */
+  input[type=checkbox]:checked::before {
+    content: ''; width: 24px; height: 24px; margin: -6px; background: #111; transform: scale(.42);
+    clip-path: path('M20.285 2l-11.285 11.567-5.286-5.011-3.714 3.716 9 8.728 15-15.285z');
+  }
+  .slider { display: grid; grid-template-columns: 58px 1fr 50px 20px 16px; gap: 8px; align-items: center; margin-top: 8px; }
+  .slider input[type=range] { width: 100%; margin: 0; }
+  .slider input[type=number] { padding: 4px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+  /* Our own arrows, always visible, instead of the ones the browser shows on hover. */
+  .slider input[type=number] { appearance: textfield; height: 30px; }
+  .slider input::-webkit-inner-spin-button { display: none; }
+  .steps { display: grid; grid-template-rows: 1fr 1fr; height: 30px; margin-left: -5px; border: 1px solid var(--line); background: var(--field); }
+  .steps button { display: grid; place-items: center; padding: 0; color: var(--text); }
+  .steps button:hover { background: var(--blue); color: #111; }
+  .steps svg { width: 8px; height: 5px; fill: currentColor; }
+  .slider span { color: var(--soft); font-size: 12px; }
+  #note { margin: 4px 0 0; }
+  #note:empty, [hidden] { display: none !important; }
+  #pixiv label { margin: 0; }
+  #ownNames { margin: 0 0 10px; }
+  small, #note, #ownNames { display: block; color: var(--soft); font-size: 12px; }
+  .files label { display: block; margin-bottom: 10px; }
+  .files .check { display: flex; gap: 8px; align-items: flex-start; }
   code { font: 12px ui-monospace, Consolas, monospace; }
-  footer { display: flex; justify-content: space-between; align-items: center; }
+  button { padding: 2px 0; border: 0; background: none; color: light-dark(#0b62c4, #7cbcff); font: 12px system-ui, sans-serif; cursor: pointer; }
+  button:hover { text-decoration: underline; }
+  button:disabled { visibility: hidden; }
 </style>
-<h1>cawfeeBooru</h1>
-<label>File name <input type="text" id="filename" spellcheck="false"></label>
-<label class="check"><input type="checkbox" id="useFolders"> <span>Sort into folders inside Downloads</span></label>
-<label>Folder <input type="text" id="folder" spellcheck="false"></label>
-<label class="check"><input type="checkbox" id="convertPixivAnimations"> <span>Save Pixiv animations as video <small>Off saves a zip of the frames.</small></span></label>
-<small>You can use <code>{site}</code> <code>{id}</code> <code>{artist}</code> <code>{character}</code> <code>{title}</code> <code>{md5}</code></small>
-<footer><button id="reset" type="button">Reset to defaults</button><span id="saved" role="status"></span></footer>
+<nav>
+  <header>
+    <img src="icons/icon.svg" alt="">
+    <h1>cawfeeBooru</h1>
+  </header>
+  <div id="sites" role="radiogroup" aria-label="Site"></div>
+</nav>
+
+<main>
+<div class="title"><h2 id="siteTitle"></h2><span id="saved" role="status"></span></div>
+<p id="note"></p>
+
+<section>
+  <div class="head"><h2>Download button</h2><button type="button" data-reset="x y scale"></button></div>
+  <div class="slider"><label for="x">X offset</label><input type="range" data-for="x" min="-100" max="100" aria-label="X offset"><input type="number" id="x" min="-100" max="100"><div class="steps"><button type="button" tabindex="-1" data-step="1" aria-label="Increase"><svg viewBox="0 0 8 5"><path d="M4 0 8 5H0Z"/></svg></button><button type="button" tabindex="-1" data-step="-1" aria-label="Decrease"><svg viewBox="0 0 8 5"><path d="M0 0H8L4 5Z"/></svg></button></div><span>px</span></div>
+  <div class="slider"><label for="y">Y offset</label><input type="range" data-for="y" min="-100" max="100" aria-label="Y offset"><input type="number" id="y" min="-100" max="100"><div class="steps"><button type="button" tabindex="-1" data-step="1" aria-label="Increase"><svg viewBox="0 0 8 5"><path d="M4 0 8 5H0Z"/></svg></button><button type="button" tabindex="-1" data-step="-1" aria-label="Decrease"><svg viewBox="0 0 8 5"><path d="M0 0H8L4 5Z"/></svg></button></div><span>px</span></div>
+  <div class="slider"><label for="scale">Size</label><input type="range" data-for="scale" min="50" max="200" step="5" aria-label="Size"><input type="number" id="scale" min="50" max="200"><div class="steps"><button type="button" tabindex="-1" data-step="1" aria-label="Increase"><svg viewBox="0 0 8 5"><path d="M4 0 8 5H0Z"/></svg></button><button type="button" tabindex="-1" data-step="-1" aria-label="Decrease"><svg viewBox="0 0 8 5"><path d="M0 0H8L4 5Z"/></svg></button></div><span>%</span></div>
+</section>
+
+<section class="files">
+  <div class="head"><h2>Files</h2><button type="button" data-reset="filename useFolders folder"></button></div>
+  <label id="nameField">File name <input type="text" id="filename" spellcheck="false"></label>
+  <p id="ownNames" hidden>x posts keep their own file names, like <code>[twitter] artist—date—post—image</code>.</p>
+  <label class="check"><input type="checkbox" id="useFolders"> <span>Sort into folders inside Downloads</span></label>
+  <label>Folder <input type="text" id="folder" spellcheck="false"></label>
+  <small>You can use <code>{site}</code> <code>{id}</code> <code>{artist}</code> <code>{character}</code> <code>{title}</code> <code>{md5}</code></small>
+</section>
+
+<section class="files" id="pixiv">
+  <div class="head"><h2>Pixiv</h2></div>
+  <label class="check"><input type="checkbox" id="convertPixivAnimations"> <span>Save Pixiv animations as video <small>Off saves a zip of the frames.</small></span></label>
+</section>
+</main>
 <script src="defaults.js"></script>
 <script src="settings.js"></script>
 </html>

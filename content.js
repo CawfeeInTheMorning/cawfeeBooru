@@ -486,9 +486,11 @@
   const downloaded = new Set(
     Object.keys(stored).filter((k) => k.startsWith(donePrefix)).map((k) => k.slice(donePrefix.length))
   );
-  const settings = { ...DEFAULT_SETTINGS, ...stored.settings };
+  const settings = settingsFor(readSettings(stored.settings), siteName);
   chrome.storage.onChanged.addListener((changes) => {
-    if (changes.settings) Object.assign(settings, DEFAULT_SETTINGS, changes.settings.newValue);
+    if (!changes.settings) return;
+    Object.assign(settings, settingsFor(readSettings(changes.settings.newValue), siteName));
+    adjustButtons();
     for (const [key, { newValue }] of Object.entries(changes)) {
       if (!key.startsWith(donePrefix)) continue;
       const id = key.slice(donePrefix.length);
@@ -625,7 +627,7 @@
   sheet.replaceSync(`
     :host { all: initial; position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647; }
     button {
-      position: absolute; box-sizing: border-box; cursor: pointer; white-space: nowrap;
+      position: absolute; box-sizing: border-box; cursor: pointer; white-space: nowrap; overflow: hidden;
       border: 0; border-radius: 0;
       background: #3d9bff; color: #111; font: 700 14px/1 system-ui, sans-serif;
       box-shadow: 0 2px 8px rgba(0,0,0,.4);
@@ -638,7 +640,10 @@
     button.busy, #page.busy { padding: 0; }
     button.busy { cursor: progress; font-variant-numeric: tabular-nums; }
     .bar { display: none; position: absolute; overflow: hidden; }
-    .busy .bar { display: block; }
+    .busy .bar, .ghost .bar { display: block; }
+    /* What the button showed before, fading out while the button changes size. */
+    .ghost { position: absolute; top: 0; left: 0; height: 100%; pointer-events: none; }
+    .ghost .text { position: absolute; }
     .bar canvas { position: absolute; top: 0; left: 0; height: 100%; image-rendering: pixelated; }
     /* Size not known: a cloud of pixels drifts along the bar instead. */
     .bar.unknown canvas { animation: drift 1.8s infinite; }
@@ -655,7 +660,9 @@
     button[hidden] { display: none; }
     #page { z-index: 1; min-width: 112px; height: 40px; padding: 0 16px; }
     .thumb { min-width: 30px; height: 30px; padding: 0 7px; }
-    .right { transform: translateX(-100%); }
+    /* Grows from the corner of the image. --scale comes from the settings. */
+    .thumb { transform: scale(var(--scale)); transform-origin: 0 0; }
+    .right { transform: translateX(-100%) scale(var(--scale)); transform-origin: 100% 0; }
     /* While its menu is open, the button has turned into the menu. */
     button.anchor { visibility: hidden; }
     .menu {
@@ -702,6 +709,21 @@
     #toast[hidden] { display: none; }
   `);
   root.adoptedStyleSheets = [sheet];
+
+  // This site's own button position and size, from the settings.
+  let shift;
+  let scale;
+  function readButtonSettings() {
+    shift = { x: settings.x, y: settings.y };
+    scale = settings.scale / 100;
+    host.style.setProperty('--scale', scale);
+  }
+  readButtonSettings();
+  function adjustButtons() {
+    readButtonSettings();
+    place();
+  }
+
   // Popups on some sites close when they notice a press outside them.
   for (const type of ['pointerdown', 'mousedown']) {
     host.addEventListener(type, (event) => event.stopPropagation());
@@ -806,10 +828,11 @@
   const offCentre = ({ all, content }) =>
     all.offsetLeft + all.offsetWidth / 2 - content.offsetWidth / 2;
 
-  // Moves "Download all" to where the button's text is.
-  function textShift(parts, look) {
+  // Moves "Download all" to where the button's text is, at the size of that text.
+  function textShift(parts, look, text) {
     const middle = parts.all.offsetTop + parts.all.offsetHeight / 2;
-    return { transform: `translate(${look.aside - offCentre(parts)}px, ${look.height / 2 - 1 - middle}px)` };
+    const size = text === parts.label ? ` scale(${scale})` : '';
+    return { transform: `translate(${look.aside - offCentre(parts)}px, ${look.height / 2 - 1 - middle}px)${size}` };
   }
 
   function animateOpen(opening, look) {
@@ -822,7 +845,7 @@
     label.replaceChildren(...look.label);
     element.animate([buttonShape(opening, look), {}], stretch);
     // Both texts travel together while one fades into the other.
-    for (const text of [label, content]) text.animate([textShift(opening, look), {}], stretch);
+    for (const text of [label, content]) text.animate([textShift(opening, look, text), {}], stretch);
     label.animate([{ opacity: 1 }, { opacity: 0 }], 140);
     content.animate([{ opacity: 0 }, {}], { duration: 220, delay: 120, fill: 'backwards' });
   }
@@ -847,7 +870,7 @@
     const look = lookOf(button);
     const shrink = { duration: 320, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' };
     label.replaceChildren(...look.label);
-    for (const text of [label, content]) text.animate([textShift(closing, look)], shrink);
+    for (const text of [label, content]) text.animate([textShift(closing, look, text)], shrink);
     content.animate([{ opacity: 0 }], { duration: 150, fill: 'forwards' });
     label.animate([{ opacity: 1 }], { duration: 170, delay: 110, fill: 'forwards' });
     element.animate([buttonShape(closing, look)], shrink).onfinish = finish;
@@ -855,6 +878,7 @@
 
   function openMenu(button, id, { post, files, look }) {
     closeMenu();
+    stopMorph(button);
     // The button may have scrolled away or moved to another post during the lookup.
     if (!button.isConnected || button.hidden || button.dataset.post !== id) return;
     const pick = (chosen) => {
@@ -873,7 +897,7 @@
 
     const element = document.createElement('div');
     element.className = 'menu';
-    element.style.borderRadius = button.style.borderRadius;
+    element.style.borderRadius = button.style.borderRadius.replace(/[\d.]+/g, (px) => px * scale);
     element.setAttribute('role', 'dialog');
     element.setAttribute('aria-label', 'Choose images to download');
     const content = add(element, 'div', 'content', '');
@@ -992,11 +1016,81 @@
     }
   }
 
+  // Resizes the button smoothly between its label and the loading bar, and whenever the
+  // text beside the bar gets longer or shorter. `lookBefore` runs before the button is
+  // changed, `morph` after it.
+  // Sizes on screen are divided by `scale` to get the button's own pixels.
+  function lookBefore(button, swaps) {
+    const box = button.getBoundingClientRect();
+    const look = { width: box.width / scale, target: button.style.width, ghost: null };
+    if (!swaps) return look;
+    look.color = getComputedStyle(button).backgroundColor;
+    const [bar] = button.children;
+    const text = button.lastChild;
+    const spot = text.getBoundingClientRect();
+    const ghostText = text.cloneNode(true);
+    ghostText.style.left = `${(spot.left - box.left) / scale}px`;
+    ghostText.style.top = `${(spot.top - box.top) / scale}px`;
+    ghostText.style.lineHeight = `${spot.height / scale}px`; // same height as inside the button
+    look.ghost = document.createElement('span');
+    look.ghost.className = 'ghost';
+    look.ghost.setAttribute('aria-hidden', 'true');
+    look.ghost.style.width = `${look.width}px`;
+    if (button.classList.contains('busy')) {
+      const ghostBar = bar.cloneNode(true);
+      ghostBar.firstChild.getContext('2d').drawImage(bar.firstChild, 0, 0);
+      look.ghost.append(ghostBar);
+    } else {
+      // Keep the label in the middle while the button grows around it.
+      look.ghost.style.left = '50%';
+      look.ghost.style.marginLeft = `${-look.width / 2}px`;
+    }
+    look.ghost.append(ghostText);
+    return look;
+  }
+
+  function stopMorph(button) {
+    for (const animation of button.getAnimations({ subtree: true })) {
+      if (animation.id === 'morph') animation.cancel();
+    }
+    button.querySelector('.ghost')?.remove();
+  }
+
+  function morph(button, { width, target, color, ghost }) {
+    const timing = { id: 'morph', duration: 320, easing: 'cubic-bezier(.4, 0, .2, 1)' };
+    if (!ghost) {
+      if (button.style.width !== target) {
+        button.animate([{ width: `${width}px` }, { width: button.style.width }], timing);
+      }
+      return;
+    }
+    stopMorph(button);
+    const [bar] = button.children;
+    const text = button.lastChild;
+    const end = button.getBoundingClientRect().width / scale;
+    button.animate([{ width: `${width}px`, minWidth: 0 }, { width: `${end}px`, minWidth: 0 }], timing);
+    button.animate([{ backgroundColor: color }, {}], timing);
+    if (button.classList.contains('busy')) {
+      // The bar stretches open from the left edge, pushing the number to its place.
+      button.animate([{ paddingLeft: bar.style.left }, {}], timing);
+      bar.animate([{ width: 0 }, {}], timing);
+    }
+    text.animate([{ opacity: 0 }, {}], { id: 'morph', duration: 200, delay: 120, fill: 'backwards' });
+    bar.after(ghost);
+    ghost.animate([{ opacity: 1 }, { opacity: 0 }], { id: 'morph', duration: 140, fill: 'forwards' })
+      .onfinish = () => ghost.remove();
+  }
+
   function paint(button, idleWords, doneWords) {
     const id = button.dataset.post;
     if (!id) return;
     const busy = status.get(id);
     const done = downloaded.has(id);
+    const wasBusy = button.classList.contains('busy');
+    // An open menu does its own stretching and covers the button meanwhile.
+    const moves = (busy || wasBusy) && !button.hidden && !lessMotion.matches &&
+      !button.classList.contains('anchor');
+    const before = moves && lookBefore(button, Boolean(busy) !== wasBusy);
     button.classList.toggle('busy', Boolean(busy));
     button.classList.toggle('done', done);
     const text = button.lastChild;
@@ -1008,6 +1102,7 @@
     }
     if (busy) fillBar(button, busy);
     else button.style.width = button.style.paddingLeft = '';
+    if (before) morph(button, before);
     button.title = done ? 'Already downloaded. Click to download again.' : 'Download original';
   }
 
@@ -1062,14 +1157,16 @@
   }
 
   // How round the image looks at the corner its button sits in. The rounding may come from
-  // the image itself or from a box around it that cuts its corners off.
+  // the image itself or from a box around it that cuts its corners off or outlines them.
+  // That box can be far up: X wraps its videos in many layers.
   function cornerRadius(image, side) {
     const box = image.getBoundingClientRect();
     let radius = 0;
-    for (let el = image, i = 0; el && i < 12; el = el.parentElement, i++) {
+    for (let el = image; el && el !== document.body; el = el.parentElement) {
       const style = getComputedStyle(el);
       const value = style[side === 'left' ? 'borderTopLeftRadius' : 'borderTopRightRadius'];
-      if (parseFloat(value) && (el === image || style.overflowX !== 'visible')) {
+      if (!parseFloat(value)) continue;
+      if (el === image || style.overflowX !== 'visible' || parseFloat(style.borderTopWidth)) {
         const area = el.getBoundingClientRect();
         if (Math.abs(area[side] - box[side]) <= 2 && Math.abs(area.top - box.top) <= 2) {
           const size = Math.min(area.width, area.height);
@@ -1085,8 +1182,8 @@
   // Follows a rounded corner: rounds the button's own corner to run alongside it, and moves
   // the button inwards when the corner is too round for that. Returns the distance to keep.
   function matchCorner(button, radius, side, gap) {
-    const own = Math.min(Math.max(0, radius - gap), 10); // more would cut into the loading bar
-    button.style.borderRadius = side === 'left' ? `${own}px 0 0 0` : `0 ${own}px 0 0`;
+    const own = Math.min(Math.max(0, radius - gap), 10 * scale); // more would cut into the loading bar
+    button.style.borderRadius = side === 'left' ? `${own / scale}px 0 0 0` : `0 ${own / scale}px 0 0`;
     return Math.max(gap, Math.ceil(radius - own - (radius - gap - own) / Math.SQRT2));
   }
 
@@ -1146,6 +1243,9 @@
     const viewWidth = document.documentElement.clientWidth;
     const viewHeight = window.innerHeight;
     const moves = [];
+    // Never past the right side of the page, where a button would make the page scroll sideways.
+    const keepIn = (x, button) =>
+      Math.min(x, button.classList.contains('right') ? viewWidth : viewWidth - button.offsetWidth * scale);
 
     for (const [image, { link, button, radius }] of thumbs) {
       const box = image.getBoundingClientRect();
@@ -1156,7 +1256,7 @@
         box.width >= 40 && box.height >= 40 && box.bottom > 0 && box.top < viewHeight &&
         // Keep an open menu's button steady even if something passes over it.
         (menu?.button === button || cornerVisible(link, image, thumbsOnLeft ? x + 12 : x - 12, Math.min(Math.max(y + 12, 1), viewHeight - 1)));
-      moves.push([button, visible, x - origin.left, y - origin.top]);
+      moves.push([button, visible, keepIn(x + shift.x, button) - origin.left, y + shift.y - origin.top]);
     }
     for (const [button, visible, x, y] of moves) {
       button.hidden = !visible;
@@ -1170,23 +1270,23 @@
     if (!box || !box.width) {
       // No image found (yet): fall back to the corner of the window.
       pageButton.style.position = 'fixed';
-      pageButton.style.left = `${viewWidth - 20}px`;
-      pageButton.style.top = '70px';
+      pageButton.style.left = `${keepIn(viewWidth - 20 + shift.x, pageButton)}px`;
+      pageButton.style.top = `${70 + shift.y}px`;
       return;
     }
     // Only next to the image's real corner, not when that is scrolled out of view.
     const atCorner = box.top >= 0 && box.right <= viewWidth;
     const inset = matchCorner(pageButton, atCorner ? mainRadius : 0, 'right', 8);
-    const x = Math.min(box.right, viewWidth) - inset;
+    const x = keepIn(Math.min(box.right, viewWidth) - inset + shift.x, pageButton);
     if (box.top >= 0) {
       pageButton.style.position = 'absolute';
       pageButton.style.left = `${x - origin.left}px`;
-      pageButton.style.top = `${box.top + inset - origin.top}px`;
+      pageButton.style.top = `${box.top + inset + shift.y - origin.top}px`;
     } else {
       // Scrolled partway down a tall image: stay in view until the image ends.
       pageButton.style.position = 'fixed';
       pageButton.style.left = `${x}px`;
-      pageButton.style.top = `${Math.min(8, box.bottom - pageButton.offsetHeight - 8)}px`;
+      pageButton.style.top = `${Math.min(8 + shift.y, box.bottom - pageButton.offsetHeight * scale - 8)}px`;
     }
   }
 
