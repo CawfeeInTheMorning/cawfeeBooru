@@ -1,6 +1,6 @@
-// Runs in the background: prepares the worker page and saves finished files.
+// runs in the background: prepares the worker page and saves finished files.
 
-// File servers that only answer when the request looks like it came from the site.
+// file servers that only answer when the request looks like it came from the site.
 const REFERERS = {
   'i.pximg.net': 'https://www.pixiv.net/',
   'rule34.xxx': 'https://rule34.xxx/',
@@ -66,7 +66,7 @@ function prepare() {
   return opening;
 }
 
-// Saves a file and waits until it is fully written.
+// saves a file and waits until it is fully written.
 function save(url, filename) {
   return new Promise((resolve, reject) => {
     let id = null;

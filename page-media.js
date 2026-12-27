@@ -1,6 +1,6 @@
-// Runs inside X (Twitter), OnlyFans and Fansly pages. These sites tell their own page where
+// runs inside x (twitter), onlyfans and fansly pages. these sites tell their own page where
 // every photo and video is; this remembers those links so content.js can ask for them.
-// It only ever sees what your account can already open, and it sends nothing anywhere.
+// it only ever sees what your account can already open, and it sends nothing anywhere.
 (() => {
   'use strict';
   const listOf = (value) => (Array.isArray(value) ? value : []);
@@ -8,7 +8,7 @@
     if (!value || typeof value !== 'object' || visit(value)) return;
     for (const key in value) walk(value[key], visit);
   };
-  // The part of an address that stays the same when the site signs it again.
+  // the part of an address that stays the same when the site signs it again.
   const pathOf = (url) => {
     try {
       return new URL(url, location.href).pathname;
@@ -17,7 +17,7 @@
     }
   };
 
-  // Each site has:
+  // each site has:
   //   isData(url)   true for the answers that hold posts
   //   collect(data) remembers what is in one answer
   //   owner(key)    post id for the picture with this name or address
@@ -31,7 +31,7 @@
       isData: (url) => /\/graphql\//.test(url),
       collect: (data) => walk(data, (value) => {
         if (!Array.isArray(value) || !value[0]?.media_url_https) return false;
-        // The link names the post the media belongs to, even inside reposts and quotes.
+        // the link names the post the media belongs to, even inside reposts and quotes.
         const [, artist, id] = /([^/]+)\/status\/(\d+)/.exec(value[0].expanded_url) || [];
         if (!id) return true;
         if ((posts.get(id)?.media.length || 0) <= value.length) posts.set(id, { artist, media: value });
@@ -43,7 +43,7 @@
     };
   }
 
-  // Files are listed as { url, ext, preview }, or without a url if the account cannot
+  // files are listed as { url, ext, preview }, or without a url if the account cannot
   // open them or they are copy-protected.
   function onlyfans() {
     const posts = new Map(); // post or message id -> { author, media }
@@ -91,8 +91,8 @@
     };
   }
 
-  // Fansly loads its pictures itself and shows them under temporary "blob:" addresses.
-  // This remembers which real address each of those came from.
+  // fansly loads its pictures itself and shows them under temporary "blob:" addresses.
+  // this remembers which real address each of those came from.
   function watchBlobs(isPicture) {
     const sources = new WeakMap(); // loaded picture -> real address
     const bySize = new Map(); // bytes -> real address, or null if two pictures are equally big
@@ -120,7 +120,7 @@
       });
       return send.apply(this, args);
     };
-    // Answers read piece by piece pass none of the watched steps, so read a copy.
+    // answers read piece by piece pass none of the watched steps, so read a copy.
     const { fetch } = window;
     window.fetch = function (...args) {
       const result = fetch.apply(this, args);
@@ -146,7 +146,7 @@
     };
   }
 
-  // Fansly sends posts, sets, files and people separately, linked by their ids.
+  // fansly sends posts, sets, files and people separately, linked by their ids.
   function fansly() {
     const posts = new Map(); // post or message id -> { author, contents: file or set ids }
     const postOf = new Map(); // file or set id -> post id
@@ -201,7 +201,7 @@
         return postOf.get(file) || postOf.get(setOf.get(file)) || file;
       },
       post(id) {
-        // Files can also show up without their post, for example in a gallery.
+        // files can also show up without their post, for example in a gallery.
         const { author, contents } = posts.get(id) ||
           { author: files.get(id)?.author, contents: [id] };
         const media = contents.flatMap((content) => sets.get(content) || [content])

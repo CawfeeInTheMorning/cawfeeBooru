@@ -1,10 +1,10 @@
-// Site lookup rules are based on "Pixiv Downloader" by ruaruarua (MIT),
+// site lookup rules are based on "pixiv downloader" by ruaruarua (mit),
 // https://greasyfork.org/scripts/432150
 
 (async () => {
   'use strict';
 
-  // ───────────── Small helpers ─────────────
+  // ───────────── small helpers ─────────────
   const MEDIA_URL = /\.(jpe?g|png|gif|webp|avif|mp4|webm|swf|zip)(?=$|\?)/i;
 
   const extFromUrl = (url) => (MEDIA_URL.exec(url) || [])[1]?.toLowerCase();
@@ -29,9 +29,9 @@
   const getDoc = async (url) =>
     new DOMParser().parseFromString(await (await request(url)).text(), 'text/html');
 
-  // ───────────── Site rules ─────────────
-  // Each family has:
-  //   link      finds the post id in a URL (used for thumbnails and for the current page)
+  // ───────────── site rules ─────────────
+  // each family has:
+  //   link      finds the post id in a url (used for thumbnails and for the current page)
   //   get(id)   returns { files: [{ url, ext?, preview? }], artist, character, title, md5 }
 
   const gelbooruStyle = {
@@ -85,7 +85,7 @@
       const data = await getJSON(`/posts/${id}.json`);
       const post = data.post || data;
 
-      // Older layout: tags are already grouped by type.
+      // older layout: tags are already grouped by type.
       if (post.file) {
         return {
           files: [{ url: post.file.url, ext: post.file.ext }],
@@ -95,7 +95,7 @@
         };
       }
 
-      // Current layout: tags are a flat list, so ask the site which are artists/characters.
+      // current layout: tags are a flat list, so ask the site which are artists/characters.
       const lookUp = async (category) => {
         const params = new URLSearchParams({
           'search[name]': post.tags.join(','),
@@ -105,7 +105,7 @@
         const found = await getJSON(`/tags.json?${params}`);
         return Array.isArray(found) ? found.map((tag) => tag.name) : [];
       };
-      // Names are nice to have; never fail a download because of them.
+      // names are nice to have; never fail a download because of them.
       const [artist, character] = await Promise.all(
         ['1', '4'].map((category) => lookUp(category).catch(() => []))
       );
@@ -189,7 +189,7 @@
       const media = doc.querySelector('#main_image');
       const source = media?.querySelector('source') || media;
       const mime = media?.dataset.mime || source?.getAttribute('type');
-      // This site does not separate artist tags from the others.
+      // this site does not separate artist tags from the others.
       return { files: [{ url: source?.src, ext: mime?.split('/')[1]?.replace('jpeg', 'jpg') }] };
     },
   };
@@ -247,7 +247,7 @@
     },
   };
 
-  // X (Twitter), OnlyFans and Fansly: page-media.js collects the media links the page receives.
+  // x (twitter), onlyfans and fansly: page-media.js collects the media links the page receives.
   function askPage(question) {
     let answer = null;
     const listen = (event) => { answer = JSON.parse(event.detail); };
@@ -258,7 +258,7 @@
   }
   const pictureKey = (url) => /([^/?]+?)(?:\.\w+)?(?:\?|$)/.exec(url)?.[1];
   const twitter = {
-    // Posts can hold several pictures and quote each other, so instead of looking at
+    // posts can hold several pictures and quote each other, so instead of looking at
     // links, every picture and video is matched to the post it belongs to.
     find() {
       const found = [];
@@ -269,7 +269,7 @@
         const area = image.closest('article, [role="dialog"], li') || image.parentElement;
         if (id) found.push({ id, image, link: area });
       }
-      // A video and its still picture sit on top of each other: keep only the video.
+      // a video and its still picture sit on top of each other: keep only the video.
       const videos = found.filter(({ image }) => image.tagName === 'VIDEO');
       return found.filter(({ id, image, link }) =>
         image.tagName === 'VIDEO' ||
@@ -279,7 +279,7 @@
     async get(id) {
       const post = askPage(`post ${id}`);
       if (!post) throw new Error('Refresh the page and try again.');
-      // Post ids contain the time of posting.
+      // post ids contain the time of posting.
       const posted = new Date(Number((BigInt(id) >> 22n) + 1288834974657n));
       const date = [posted.getFullYear(), posted.getMonth() + 1, posted.getDate()]
         .map((part) => String(part).padStart(2, '0'))
@@ -301,7 +301,7 @@
     },
   };
 
-  // The part of the page that belongs to a picture: the viewer it is open in, or else the
+  // the part of the page that belongs to a picture: the viewer it is open in, or else the
   // box around it with its own buttons, such as a three-dot menu in its corner.
   function areaAround(image) {
     const size = image.getBoundingClientRect();
@@ -316,7 +316,7 @@
     return area;
   }
 
-  // How big videos are that have not started yet, so do not know it themselves.
+  // how big videos are that have not started yet, so do not know it themselves.
   const shapes = new WeakMap();
   const posters = new Map(); // address -> picture
   function learnShape(video, urls) {
@@ -337,7 +337,7 @@
     if (poster.naturalWidth) shapes.set(video, { width: poster.naturalWidth, height: poster.naturalHeight });
   }
 
-  // OnlyFans and Fansly: only what your own account can already open.
+  // onlyfans and fansly: only what your own account can already open.
   const players = new WeakMap(); // box around a picture or video -> post id
   const playerOf = (image) => image.closest('app-account-media, .video-wrapper, .video-js');
   const subscription = {
@@ -355,15 +355,15 @@
           found.push({ id, image, link: area || areaAround(image) });
         } else if (image.tagName === 'VIDEO') unknown.push(image);
       }
-      // Those belong to the same post as the still picture next to them.
+      // those belong to the same post as the still picture next to them.
       for (const image of unknown) {
         const link = areaAround(image);
         const player = players.get(playerOf(image));
         const ids = new Set(player ? [player] : found.filter((item) => link.contains(item.image)).map((item) => item.id));
         if (ids.size === 1) found.push({ id: [...ids][0], image, link });
       }
-      // The same picture can be stacked: a video, its still picture and a copy that fills the
-      // space around it. Keep one, the video or else the one that is shown whole.
+      // the same picture can be stacked: a video, its still picture and a copy that fills the
+      // space around it. keep one, the video or else the one that is shown whole.
       const rank = ({ image }) =>
         image.tagName === 'VIDEO' ? 0 : getComputedStyle(image).objectFit === 'contain' ? 1 : 2;
       const kept = [];
@@ -399,7 +399,7 @@
       const seen = 'img[src^="https://preview.redd.it/"], img[src^="https://i.redd.it/"], shreddit-player, shreddit-player-2';
       for (const post of document.querySelectorAll('shreddit-post[id^="t3_"]')) {
         for (const image of post.querySelectorAll(seen)) {
-          // Skip the blurred copy behind narrow pictures.
+          // skip the blurred copy behind narrow pictures.
           if (image.matches('.post-background-image-filter')) continue;
           found.push({ id: post.id.slice(3), image, link: post });
         }
@@ -423,7 +423,7 @@
 
       const video = (post.secure_media || post.media)?.reddit_video;
       if (video) {
-        // Reddit keeps sound apart from the picture, except in the files its own player offers.
+        // reddit keeps sound apart from the picture, except in the files its own player offers.
         const player = '[packaged-media-json]';
         const offered =
           document.querySelector(`shreddit-post[id="t3_${id}"] ${player}`) ||
@@ -447,7 +447,7 @@
 
   const patreon = {
     link: /\/posts\/(?:[^/?#]*-)?(\d+)/,
-    // Pictures are often not links, so look for the post link closest to each one.
+    // pictures are often not links, so look for the post link closest to each one.
     find() {
       const pageId = postIdFrom(location.href);
       const found = [];
@@ -544,7 +544,7 @@
         files.push({ url: abs, preview: thumb });
       };
 
-      // Prefer explicit full-size links around images (e.g. a.fileThumb[href], .post__attachment-link[href])
+      // prefer explicit full-size links around images (e.g. a.fileThumb[href], .post__attachment-link[href])
       for (const a of doc.querySelectorAll('a[href]')) {
         const href = a.getAttribute('href') || '';
         if (MEDIA_URL.test(href) || MEDIA_URL.test(a.href)) {
@@ -552,7 +552,7 @@
           addFile(href || a.href, img?.currentSrc || img?.src);
         }
       }
-      // Fallback: standalone media elements with /thumbnail/ stripped
+      // fallback: standalone media elements with /thumbnail/ stripped
       if (!files.length) {
         for (const el of doc.querySelectorAll('img[src], video source[src], video[src]')) {
           const raw = el.getAttribute('src') || el.currentSrc || el.src;
@@ -636,13 +636,13 @@
       return null;
     }
     if (url.hostname !== location.hostname) return null;
-    // Some links write the query as r=posts%2Fview
+    // some links write the query as r=posts%2Fview
     const path = url.pathname + url.search.replace(/%2F/gi, '/');
     return site.matchId ? site.matchId(path) : (site.link.exec(path)?.[1] || null);
   }
 
-  // ───────────── Fetching and saving ─────────────
-  // Hands one file to the extension's worker page, which fetches and saves it.
+  // ───────────── fetching and saving ─────────────
+  // hands one file to the extension's worker page, which fetches and saves it.
   async function saveFile(job, onUpdate) {
     if (!chrome.runtime?.id) {
       throw new Error('The extension was updated. Refresh this page and try again.');
@@ -692,8 +692,8 @@
     return cleanName(filled);
   }
 
-  // ───────────── Download flow ─────────────
-  // Posts already downloaded, remembered between visits.
+  // ───────────── download flow ─────────────
+  // posts already downloaded, remembered between visits.
   const donePrefix = `done:${siteName}:`;
   const stored = await chrome.storage.local.get(null);
   const downloaded = new Set(
@@ -729,7 +729,7 @@
     await chrome.storage.local.set(Object.fromEntries(keys.map((key) => [donePrefix + key, 1])));
   }
 
-  // Runs one step of a download, showing its progress on the button and any error below.
+  // runs one step of a download, showing its progress on the button and any error below.
   async function withStatus(id, step) {
     if (status.has(id)) return; // already running
     setStatus(id, '0%');
@@ -743,7 +743,7 @@
     }
   }
 
-  // Button click: save right away, or ask first if the post has several images.
+  // button click: save right away, or ask first if the post has several images.
   async function download(id, button) {
     let choices = null;
     await withStatus(id, async () => {
@@ -760,8 +760,8 @@
     if (choices) openMenu(button, id, choices);
   }
 
-  // Counts up to each new percentage instead of jumping, so the bar visibly fills even
-  // when a file arrives almost at once. A whole bar takes at least 0.6 seconds.
+  // counts up to each new percentage instead of jumping, so the bar visibly fills even
+  // when a file arrives almost at once. a whole bar takes at least 0.6 seconds.
   function smoothProgress(show) {
     let shown = 0;
     let target = 0;
@@ -787,13 +787,13 @@
         last = performance.now();
         timer = setInterval(tick, 16);
       },
-      // Resolves once the bar has caught up.
+      // resolves once the bar has caught up.
       caughtUp: () => new Promise((resolve) => (timer ? (arrived = resolve) : resolve())),
       stop,
     };
   }
 
-  // Saves the chosen files. `total` is how many the whole post has.
+  // saves the chosen files. `total` is how many the whole post has.
   async function saveFiles(id, post, files, total) {
     const name = fillTemplate(settings.filename, id, post) || id;
     const folder = settings.useFolders
@@ -820,21 +820,21 @@
             }
           }
         );
-        // Only the last file waits for its bar, so big sets are not slowed down.
+        // only the last file waits for its bar, so big sets are not slowed down.
         if (i === files.length - 1) await bar.caughtUp();
       } finally {
         bar.stop();
       }
       if (total > 1) await remember(pageKey(id, number));
     }
-    // The post itself only counts as downloaded once every image has been saved.
+    // the post itself only counts as downloaded once every image has been saved.
     const complete =
       total === 1 ||
       Array.from({ length: total }, (_, i) => pageKey(id, i + 1)).every((key) => downloaded.has(key));
     if (complete) await remember(id);
   }
 
-  // ───────────── Buttons ─────────────
+  // ───────────── buttons ─────────────
   const host = document.createElement('div');
   const root = host.attachShadow({ mode: 'open' });
   const sheet = new CSSStyleSheet();
@@ -849,17 +849,17 @@
     button:hover { background: #1f87f5; }
     button.done { background: #2fd75f; }
     button.done:hover { background: #1fc04d; }
-    /* While downloading, black pixels scatter in from the left and settle into a solid bar.
-       The number sits to the right of the bar, so nothing covers it. */
+    /* while downloading, black pixels scatter in from the left and settle into a solid bar.
+       the number sits to the right of the bar, so nothing covers it. */
     button.busy, #page.busy { padding: 0; }
     button.busy { cursor: progress; font-variant-numeric: tabular-nums; }
     .bar { display: none; position: absolute; overflow: hidden; }
     .busy .bar, .ghost .bar { display: block; }
-    /* What the button showed before, fading out while the button changes size. */
+    /* what the button showed before, fading out while the button changes size. */
     .ghost { position: absolute; top: 0; left: 0; height: 100%; pointer-events: none; }
     .ghost .text { position: absolute; }
     .bar canvas { position: absolute; top: 0; left: 0; height: 100%; image-rendering: pixelated; }
-    /* Size not known: a cloud of pixels drifts along the bar instead. */
+    /* size not known: a cloud of pixels drifts along the bar instead. */
     .bar.unknown canvas { animation: drift 1.8s infinite; }
     @keyframes drift {
       from { left: -48px; animation-timing-function: steps(var(--steps)); }
@@ -867,17 +867,17 @@
     }
     @media (prefers-reduced-motion: reduce) { .bar.unknown canvas { animation: none; } }
     .icon { width: 14px; height: 14px; fill: currentColor; vertical-align: -2px; overflow: visible; }
-    /* On hover the arrow bounces above its bar. 32 units of the drawing are one pixel. */
+    /* on hover the arrow bounces above its bar. 32 units of the drawing are one pixel. */
     button:hover .arrow { animation: bounce 1.3s ease-in-out infinite; }
     @keyframes bounce { 50% { transform: translateY(-64px); } }
     @media (prefers-reduced-motion: reduce) { button:hover .arrow { animation: none; } }
     button[hidden] { display: none; }
     #page { z-index: 1; min-width: 112px; height: 40px; padding: 0 16px; }
     .thumb { min-width: 30px; height: 30px; padding: 0 7px; }
-    /* Grows from the corner of the image. --scale comes from the settings. */
+    /* grows from the corner of the image. --scale comes from the settings. */
     .thumb { transform: scale(var(--scale)); transform-origin: 0 0; }
     .right { transform: translateX(-100%) scale(var(--scale)); transform-origin: 100% 0; }
-    /* While its menu is open, the button has turned into the menu. */
+    /* while its menu is open, the button has turned into the menu. */
     button.anchor { visibility: hidden; }
     .menu {
       position: absolute; z-index: 2; box-sizing: border-box; width: 264px; overflow: hidden;
@@ -885,7 +885,7 @@
       font: 13px/1.3 system-ui, sans-serif; box-shadow: 0 8px 28px rgba(0,0,0,.5);
     }
     .menu.closing { pointer-events: none; }
-    /* Centred, so the text stays in the middle while the menu stretches. */
+    /* centred, so the text stays in the middle while the menu stretches. */
     .menu .content {
       position: absolute; top: 0; left: 50%; margin-left: -131px;
       box-sizing: border-box; width: 262px; padding: 10px;
@@ -924,7 +924,7 @@
   `);
   root.adoptedStyleSheets = [sheet];
 
-  // This site's own button position and size, from the settings.
+  // this site's own button position and size, from the settings.
   let shift;
   let scale;
   function readButtonSettings() {
@@ -938,12 +938,12 @@
     place();
   }
 
-  // Popups on some sites close when they notice a press outside them.
+  // popups on some sites close when they notice a press outside them.
   for (const type of ['pointerdown', 'mousedown']) {
     host.addEventListener(type, (event) => event.stopPropagation());
   }
 
-  // Same shapes as icons/download.svg and icons/check.svg, cropped to the drawing.
+  // same shapes as icons/download.svg and icons/check.svg, cropped to the drawing.
   const ICONS = {
     download: ['36 39 441 441', 'M200 40H313Q338 40 338 62V195H392C418 195 422 218 406 234L279 343Q257 361 235 343L107 234C91 218 95 195 121 195H175V62Q175 40 200 40Z', 'M107 397H405Q433 397 433 425V451Q433 479 405 479H107Q79 479 79 451V425Q79 397 107 397Z'],
     check: ['0 0 24 24', 'M20.285 2l-11.285 11.567-5.286-5.011-3.714 3.716 9 8.728 15-15.285z'],
@@ -1001,13 +1001,13 @@
     toastTimer = setTimeout(() => { toastBox.hidden = true; }, 7000);
   }
 
-  // ───────────── Image picker ─────────────
-  // The button itself turns into the menu: it stretches to the menu's size while its
-  // text swaps to "Download all". Closing plays the same thing backwards.
+  // ───────────── image picker ─────────────
+  // the button itself turns into the menu: it stretches to the menu's size while its
+  // text swaps to "download all". closing plays the same thing backwards.
   let menu = null; // { element, content, label, all, button, id, width, height, up }
   const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-  // What a button looks like right now.
+  // what a button looks like right now.
   function lookOf(button) {
     const { width, height } = button.getBoundingClientRect();
     const text = button.lastChild.getBoundingClientRect();
@@ -1016,12 +1016,12 @@
       width,
       height,
       color: getComputedStyle(button).backgroundColor,
-      // How far the text sits from the middle: it moves aside for the loading bar.
+      // how far the text sits from the middle: it moves aside for the loading bar.
       aside: text.left + text.width / 2 - (button.getBoundingClientRect().left + width / 2),
     };
   }
 
-  // The menu squeezed into the exact shape, place and colour of its button.
+  // the menu squeezed into the exact shape, place and colour of its button.
   function buttonShape({ element, button }, look) {
     const box = button.getBoundingClientRect();
     const origin = host.getBoundingClientRect();
@@ -1038,11 +1038,11 @@
     };
   }
 
-  // How far "Download all" sits from the middle of the menu, because of the X beside it.
+  // how far "download all" sits from the middle of the menu, because of the x beside it.
   const offCentre = ({ all, content }) =>
     all.offsetLeft + all.offsetWidth / 2 - content.offsetWidth / 2;
 
-  // Moves "Download all" to where the button's text is, at the size of that text.
+  // moves "download all" to where the button's text is, at the size of that text.
   function textShift(parts, look, text) {
     const middle = parts.all.offsetTop + parts.all.offsetHeight / 2;
     const size = text === parts.label ? ` scale(${scale})` : '';
@@ -1058,7 +1058,7 @@
     const stretch = { duration: 450, easing: 'cubic-bezier(.5, .05, .2, 1)' };
     label.replaceChildren(...look.label);
     element.animate([buttonShape(opening, look), {}], stretch);
-    // Both texts travel together while one fades into the other.
+    // both texts travel together while one fades into the other.
     for (const text of [label, content]) text.animate([textShift(opening, look, text), {}], stretch);
     label.animate([{ opacity: 1 }, { opacity: 0 }], 140);
     content.animate([{ opacity: 0 }, {}], { duration: 220, delay: 120, fill: 'backwards' });
@@ -1093,10 +1093,10 @@
   function openMenu(button, id, { post, files, look }) {
     closeMenu();
     stopMorph(button);
-    // The button may have scrolled away or moved to another post during the lookup.
+    // the button may have scrolled away or moved to another post during the lookup.
     if (!button.isConnected || button.hidden || button.dataset.post !== id) return;
     const pick = (chosen) => {
-      // Start first, so the menu shrinks into a button that already shows the progress.
+      // start first, so the menu shrinks into a button that already shows the progress.
       withStatus(id, () => saveFiles(id, post, chosen, files.length));
       closeMenu();
     };
@@ -1141,7 +1141,7 @@
       if (saved) setLabel(tag, 'check', file.number);
       choice.addEventListener('click', () => pick([file]));
     }
-    // Keep the site's own keyboard shortcuts from reacting while the menu is in use.
+    // keep the site's own keyboard shortcuts from reacting while the menu is in use.
     element.addEventListener('keydown', (event) => {
       event.stopPropagation();
       if (event.key === 'Escape') {
@@ -1153,7 +1153,7 @@
     label.setAttribute('aria-hidden', 'true');
 
     root.append(element);
-    // Measured once: the size changes while it animates.
+    // measured once: the size changes while it animates.
     const height = content.offsetHeight + 2;
     element.style.height = `${height}px`;
     label.style.top = `${all.offsetTop + all.offsetHeight / 2 - 10}px`;
@@ -1165,7 +1165,7 @@
     all.focus({ preventScroll: true });
   }
 
-  // Keeps the menu over its button, stretching upwards if there is no room below.
+  // keeps the menu over its button, stretching upwards if there is no room below.
   function placeMenu() {
     if (!menu) return;
     const { element, button, id, width, height } = menu;
@@ -1194,7 +1194,7 @@
   }, true);
   window.addEventListener('blur', closeMenu); // clicks inside embedded frames, such as ads
 
-  // Which of 16 pixels light up first as an area goes from empty to solid (a Bayer pattern).
+  // which of 16 pixels light up first as an area goes from empty to solid (a bayer pattern).
   const DITHER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const PIXEL = 4; // size of one pixel of the bar
   const SCATTER = 8; // columns it takes for the front edge to go from solid to nothing
@@ -1204,7 +1204,7 @@
     const canvas = bar.firstChild;
     const main = button === pageButton;
     const [columns, rows, gap] = main ? [29, 8, 4] : [10, 6, 3];
-    // Leave room for "100%" from the start, so the button keeps its size while it fills.
+    // leave room for "100%" from the start, so the button keeps its size while it fills.
     const letters = text.replace(/\d+%$/, '100%').length;
     const textWidth = Math.max(main ? 50 : 42, Math.ceil(letters * 8.5 + 10));
     const barWidth = columns * PIXEL;
@@ -1232,10 +1232,10 @@
     }
   }
 
-  // Resizes the button smoothly between its label and the loading bar, and whenever the
+  // resizes the button smoothly between its label and the loading bar, and whenever the
   // text beside the bar gets longer or shorter. `lookBefore` runs before the button is
   // changed, `morph` after it.
-  // Sizes on screen are divided by `scale` to get the button's own pixels.
+  // sizes on screen are divided by `scale` to get the button's own pixels.
   function lookBefore(button, swaps) {
     const box = button.getBoundingClientRect();
     const look = { width: box.width / scale, target: button.style.width, ghost: null };
@@ -1257,7 +1257,7 @@
       ghostBar.firstChild.getContext('2d').drawImage(bar.firstChild, 0, 0);
       look.ghost.append(ghostBar);
     } else {
-      // Keep the label in the middle while the button grows around it.
+      // keep the label in the middle while the button grows around it.
       look.ghost.style.left = '50%';
       look.ghost.style.marginLeft = `${-look.width / 2}px`;
     }
@@ -1287,7 +1287,7 @@
     button.animate([{ width: `${width}px`, minWidth: 0 }, { width: `${end}px`, minWidth: 0 }], timing);
     button.animate([{ backgroundColor: color }, {}], timing);
     if (button.classList.contains('busy')) {
-      // The bar stretches open from the left edge, pushing the number to its place.
+      // the bar stretches open from the left edge, pushing the number to its place.
       button.animate([{ paddingLeft: bar.style.left }, {}], timing);
       bar.animate([{ width: 0 }, {}], timing);
     }
@@ -1303,7 +1303,7 @@
     const busy = status.get(id);
     const done = downloaded.has(id);
     const wasBusy = button.classList.contains('busy');
-    // An open menu does its own stretching and covers the button meanwhile.
+    // an open menu does its own stretching and covers the button meanwhile.
     const moves = (busy || wasBusy) && !button.hidden && !lessMotion.matches &&
       !button.classList.contains('anchor');
     const before = moves && lookBefore(button, Boolean(busy) !== wasBusy);
@@ -1311,7 +1311,7 @@
     button.classList.toggle('done', done);
     const text = button.lastChild;
     if (busy) text.textContent = busy;
-    // This runs often, so only redraw the icon when it has to change.
+    // this runs often, so only redraw the icon when it has to change.
     else if (text.dataset.icon !== String(done) || !text.querySelector('.icon')) {
       setLabel(text, done ? 'check' : 'download', done ? doneWords : idleWords);
       text.dataset.icon = done;
@@ -1322,7 +1322,7 @@
     button.title = done ? 'Already downloaded. Click to download again.' : 'Download original';
   }
 
-  // Pixiv shows its page count in the top right of thumbnails, so use the left there.
+  // pixiv shows its page count in the top right of thumbnails, so use the left there.
   const thumbsOnLeft = siteName === 'pixiv';
   const thumbs = new Map(); // thumbnail element -> { link, button }
   let mainMedia = null;
@@ -1341,7 +1341,7 @@
     '.post__files :is(img, video)', '.post__thumbnail :is(img, video)', '.scrape-files :is(img, video)',
   ].join(',');
 
-  // The post's own image: a known spot if the site has one, otherwise the first
+  // the post's own image: a known spot if the site has one, otherwise the first
   // big picture or video that is not a link to a different post.
   function findMainMedia(pageId) {
     const area = (el) => {
@@ -1359,7 +1359,7 @@
     return big.find((el) => area(el) >= largest / 2) || null;
   }
 
-  // Images that link to a post other than the one being viewed.
+  // images that link to a post other than the one being viewed.
   function linkedImages(pageId) {
     const images = [];
     for (const link of document.querySelectorAll('a[href]')) {
@@ -1372,7 +1372,7 @@
     return images;
   }
 
-  // Where the picture itself is on screen. A tall video in a wide player has empty space
+  // where the picture itself is on screen. a tall video in a wide player has empty space
   // on both sides, which does not count.
   function shownBox(image) {
     const box = image.getBoundingClientRect();
@@ -1385,9 +1385,9 @@
     return new DOMRect(box.x + spare.x / 2, box.y + spare.y / 2, width * zoom, height * zoom);
   }
 
-  // How round the image looks at the corner its button sits in. The rounding may come from
+  // how round the image looks at the corner its button sits in. the rounding may come from
   // the image itself or from a box around it that cuts its corners off or outlines them.
-  // That box can be far up: X wraps its videos in many layers.
+  // that box can be far up: x wraps its videos in many layers.
   function cornerRadius(image, side) {
     const box = shownBox(image);
     let radius = 0;
@@ -1408,15 +1408,15 @@
     return radius;
   }
 
-  // Follows a rounded corner: rounds the button's own corner to run alongside it, and moves
-  // the button inwards when the corner is too round for that. Returns the distance to keep.
+  // follows a rounded corner: rounds the button's own corner to run alongside it, and moves
+  // the button inwards when the corner is too round for that. returns the distance to keep.
   function matchCorner(button, radius, side, gap) {
     const own = Math.min(Math.max(0, radius - gap), 10 * scale); // more would cut into the loading bar
     button.style.borderRadius = side === 'left' ? `${own / scale}px 0 0 0` : `0 ${own / scale}px 0 0`;
     return Math.max(gap, Math.ceil(radius - own - (radius - gap - own) / Math.SQRT2));
   }
 
-  // Look for new or removed images.
+  // look for new or removed images.
   function scan() {
     if (!host.isConnected) document.documentElement.append(host);
     const pageId = site.find ? null : postIdFrom(location.href);
@@ -1447,14 +1447,14 @@
     place();
   }
 
-  // True when the thumbnail's corner can really be seen, i.e. it is not cut off
+  // true when the thumbnail's corner can really be seen, i.e. it is not cut off
   // by a carousel or covered by a menu or popup.
   function cornerVisible(link, image, x, y) {
     const stack = document.elementsFromPoint(x, y).filter((el) => el !== host);
     const top = stack[0];
     if (site.find) {
       // `link` is the whole post here, so also check that the image itself reaches this spot.
-      // Pictures that ignore the mouse are not in `stack`, but the boxes around them are.
+      // pictures that ignore the mouse are not in `stack`, but the boxes around them are.
       const box = image.getBoundingClientRect();
       const around = [image];
       for (let el = image.parentElement; el && el !== link.parentElement; el = el.parentElement) {
@@ -1469,13 +1469,13 @@
     return Boolean(top) && (link.contains(top) || Boolean(link.parentElement?.contains(top)));
   }
 
-  // Line the buttons up with their images.
+  // line the buttons up with their images.
   function place() {
     placeButtons();
     placeMenu();
   }
 
-  // Some pictures stay put while the page scrolls, such as those in a side column. Their
+  // some pictures stay put while the page scrolls, such as those in a side column. their
   // buttons are held to the screen instead of the page, so they do not drift along with it.
   function staysPut(image, thumb, top) {
     const { scrollY } = window;
@@ -1487,7 +1487,7 @@
           (position === 'sticky' && Math.abs(el.getBoundingClientRect().top - parseFloat(stop)) < 1);
       }
     } else if (scrollY !== thumb.scrollY) {
-      // Did it move along with the page since last time?
+      // did it move along with the page since last time?
       thumb.pinned = Math.abs(top - thumb.top) < Math.abs(scrollY - thumb.scrollY) / 2;
     }
     Object.assign(thumb, { top, scrollY });
@@ -1499,7 +1499,7 @@
     const viewWidth = document.documentElement.clientWidth;
     const viewHeight = window.innerHeight;
     const moves = [];
-    // Never past the right side of the page, where a button would make the page scroll sideways.
+    // never past the right side of the page, where a button would make the page scroll sideways.
     const keepIn = (x, button) =>
       Math.min(x, button.classList.contains('right') ? viewWidth : viewWidth - button.offsetWidth * scale);
 
@@ -1511,7 +1511,7 @@
       const y = box.top + inset;
       const visible =
         box.width >= 40 && box.height >= 40 && box.bottom > 0 && box.top < viewHeight &&
-        // Keep an open menu's button steady even if something passes over it.
+        // keep an open menu's button steady even if something passes over it.
         (menu?.button === button || cornerVisible(link, image, thumbsOnLeft ? x + 12 : x - 12, Math.min(Math.max(y + 12, 1), viewHeight - 1)));
       const pinned = staysPut(image, thumb, box.top);
       const from = pinned ? { left: 0, top: 0 } : origin;
@@ -1528,13 +1528,13 @@
     if (pageButton.hidden) return;
     const box = mainMedia?.isConnected ? shownBox(mainMedia) : null;
     if (!box || !box.width) {
-      // No image found (yet): fall back to the corner of the window.
+      // no image found (yet): fall back to the corner of the window.
       pageButton.style.position = 'fixed';
       pageButton.style.left = `${keepIn(viewWidth - 20 + shift.x, pageButton)}px`;
       pageButton.style.top = `${70 + shift.y}px`;
       return;
     }
-    // Only next to the image's real corner, not when that is scrolled out of view.
+    // only next to the image's real corner, not when that is scrolled out of view.
     const atCorner = box.top >= 0 && box.right <= viewWidth;
     const inset = matchCorner(pageButton, atCorner ? mainRadius : 0, 'right', 8);
     const x = keepIn(Math.min(box.right, viewWidth) - inset + shift.x, pageButton);
@@ -1543,7 +1543,7 @@
       pageButton.style.left = `${x - origin.left}px`;
       pageButton.style.top = `${box.top + inset + shift.y - origin.top}px`;
     } else {
-      // Scrolled partway down a tall image: stay in view until the image ends.
+      // scrolled partway down a tall image: stay in view until the image ends.
       pageButton.style.position = 'fixed';
       pageButton.style.left = `${x}px`;
       pageButton.style.top = `${Math.min(8 + shift.y, box.bottom - pageButton.offsetHeight * scale - 8)}px`;

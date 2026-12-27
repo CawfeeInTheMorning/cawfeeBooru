@@ -9,7 +9,7 @@ async function store() {
   savedTimer = setTimeout(() => { $('saved').textContent = ''; }, 1500);
 }
 
-// The list of sites. An empty name is "all sites".
+// the list of sites. an empty name is "all sites".
 let site = '';
 const siteRows = [['', ['all sites']], ...Object.entries(SITE_LIST)].map(([name, [title]]) => {
   const row = document.createElement('label');
@@ -30,11 +30,11 @@ const fields = ['filename', 'useFolders', 'folder', 'convertPixivAnimations'].ma
 const prop = (field) => (field.type === 'checkbox' ? 'checked' : 'value');
 const resets = [...document.querySelectorAll('[data-reset]')];
 
-// ───────────── Dither ─────────────
+// ───────────── dither ─────────────
 const BLUE = '#3d9bff';
 const PIXEL = 2; // size of one dither pixel
 
-// An image of `columns` by `rows` pixels, colored wherever `isOn(x, y)`.
+// an image of `columns` by `rows` pixels, colored wherever `isOn(x, y)`.
 function pixels(columns, rows, color, isOn) {
   const canvas = Object.assign(document.createElement('canvas'), { width: columns, height: rows });
   const ink = canvas.getContext('2d');
@@ -45,7 +45,7 @@ function pixels(columns, rows, color, isOn) {
   return `url(${canvas.toDataURL()})`;
 }
 
-// Each pattern says how solid (0 to 1) the blue must be before a pixel lights up.
+// each pattern says how solid (0 to 1) the blue must be before a pixel lights up.
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; // the one in the loading bar
 const bayer = (x, y) => (BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16;
 const PATTERNS = [
@@ -53,7 +53,7 @@ const PATTERNS = [
   (x, y) => ([0, 4, 2, 6, 1, 5, 3, 7][y % 8] + 0.5) / 8, // streaks
   (x, y) => (((x + y) % 6) + 0.5) / 6, // diagonal lines
 ];
-// How far the blue reaches in each row of pixels, 0 to 8.
+// how far the blue reaches in each row of pixels, 0 to 8.
 const EDGES = [
   () => 4, // straight
   (y) => y / 2, // slanted
@@ -74,7 +74,7 @@ siteRows.forEach(({ radio }, i) => {
   radio.parentElement.style.setProperty('--dither', pixels(24, 16, BLUE, isOn));
 });
 
-// Like the loading bar: the pixels stay in place and light up one by one as the front passes.
+// like the loading bar: the pixels stay in place and light up one by one as the front passes.
 function fillSlider(range) {
   const scatter = 16; // columns from solid to nothing
   const columns = Math.ceil(range.clientWidth / PIXEL);
@@ -82,7 +82,7 @@ function fillSlider(range) {
   range.style.setProperty('--bar', pixels(columns, 8, BLUE, (x, y) => (front - x) / scatter > bayer(x, y)));
 }
 
-// ───────────── Showing ─────────────
+// ───────────── showing ─────────────
 // `typingIn` is left alone, so its text does not change under the cursor.
 function show(typingIn) {
   const { sites } = settings;
@@ -119,7 +119,7 @@ function show(typingIn) {
     : '';
 }
 
-// ───────────── Changing ─────────────
+// ───────────── changing ─────────────
 function forget(site, name) {
   const own = settings.sites[site];
   if (!own) return;
@@ -156,7 +156,7 @@ for (const { name, number, range } of sliders) {
       if (value >= number.min && value <= number.max) change(name, value);
     };
     const release = () => clearInterval(timer);
-    // Holding an arrow keeps counting.
+    // holding an arrow keeps counting.
     arrow.addEventListener('pointerdown', (event) => {
       if (event.button) return;
       release();
@@ -188,10 +188,10 @@ for (const button of resets) {
   });
 }
 
-// ───────────── Start ─────────────
+// ───────────── start ─────────────
 (async () => {
   settings = readSettings((await chrome.storage.local.get('settings')).settings);
-  // Start on the site in the current tab.
+  // start on the site in the current tab.
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const host = tab?.url && new URL(tab.url).hostname;
   site = Object.keys(SITE_LIST).find((name) => SITE_LIST[name].slice(1).includes(host)) || '';

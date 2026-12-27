@@ -1,18 +1,18 @@
-// Starting settings. Change them from the extension's toolbar button, not here.
+// starting settings. change them from the extension's toolbar button, not here.
 const DEFAULT_SETTINGS = {
   filename: '{id}_{artist}_{character}',
   useFolders: false,
   folder: '{site}/{artist}',
   convertPixivAnimations: true,
-  // Where the button sits (pixels right and down from its usual spot) and its size (percent).
+  // where the button sits (pixels right and down from its usual spot) and its size (percent).
   x: 0,
   y: 0,
   scale: 100,
-  // The values above count for every site. This holds what a site has different: name -> values.
+  // the values above count for every site. this holds what a site has different: name -> values.
   sites: {},
 };
 
-// The sites in the settings menu: name used in content.js -> title, addresses.
+// the sites in the settings menu: name used in content.js -> title, addresses.
 const SITE_LIST = {
   blep: ['blep.art', 'blep.art'],
   danbooru: ['danbooru', 'danbooru.donmai.us'],
@@ -40,16 +40,16 @@ const SITE_LIST = {
   'yande.re': ['yande.re', 'yande.re'],
 };
 
-// The saved settings, complete and in today's form.
+// the saved settings, complete and in today's form.
 function readSettings(saved) {
   const { button, ...settings } = structuredClone({ ...DEFAULT_SETTINGS, ...saved });
   if (button) {
-    // Saved while only the button had settings for each site.
+    // saved while only the button had settings for each site.
     Object.assign(settings, button.all);
     settings.sites = button.sites;
   }
   if (!settings.convertPixivAnimations) {
-    // Used to be one setting for everything. Now it belongs to Pixiv.
+    // used to be one setting for everything. now it belongs to pixiv.
     settings.convertPixivAnimations = true;
     settings.sites.pixiv = { convertPixivAnimations: false, ...settings.sites.pixiv };
   }

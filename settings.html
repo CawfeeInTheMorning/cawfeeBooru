@@ -14,7 +14,7 @@
     display: grid; grid-template-columns: 158px 1fr; width: 540px; height: 540px; margin: 0;
     background: var(--page); color: var(--text); font: 14px/1.4 system-ui, sans-serif;
   }
-  /* The site list on the left is always dark, whatever the rest of the menu uses. */
+  /* the site list on the left is always dark, whatever the rest of the menu uses. */
   nav { display: flex; flex-direction: column; min-height: 0; color-scheme: dark; background: #000; color: #fff; }
   header { display: flex; align-items: center; gap: 8px; padding: 12px; }
   header img { width: 26px; height: 26px; }
@@ -26,7 +26,7 @@
   #sites::-webkit-scrollbar-thumb:hover { background: #1f87f5; }
   #sites label { position: relative; display: block; padding: 0 12px; color: #b8b8bc; font-size: 13px; line-height: 32px; cursor: pointer; }
   #sites label:hover { background: #1c1c1e; color: #fff; }
-  /* The chosen site looks like the loading bar: blue that breaks up into pixels. Each site has its own pattern, set in settings.js. */
+  /* the chosen site looks like the loading bar: blue that breaks up into pixels. each site has its own pattern, set in settings.js. */
   #sites label:has(:checked) {
     background: var(--dither) right / 48px 32px no-repeat, linear-gradient(90deg, var(--blue) calc(100% - 48px), #000 0);
     color: #111; font-weight: 600; image-rendering: pixelated;
@@ -47,7 +47,7 @@
   input[type=text] { margin-top: 4px; font: 13px ui-monospace, Consolas, monospace; }
   input:disabled { opacity: .5; }
   :focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
-  /* Sliders that fill up like the loading bar. --bar is drawn in settings.js. */
+  /* sliders that fill up like the loading bar. --bar is drawn in settings.js. */
   input[type=range] { appearance: none; height: 18px; border: 1px solid var(--line); background: var(--field); cursor: ew-resize; }
   input[type=range]:hover { border-color: var(--blue); }
   input[type=range]::-webkit-slider-runnable-track {
@@ -60,7 +60,7 @@
   }
   input[type=checkbox]:hover { border-color: var(--blue); }
   input[type=checkbox]:checked { border-color: var(--blue); background: var(--blue); }
-  /* Square check boxes, with the shape of icons/check.svg */
+  /* square check boxes, with the shape of icons/check.svg */
   input[type=checkbox]:checked::before {
     content: ''; width: 24px; height: 24px; margin: -6px; background: #111; transform: scale(.42);
     clip-path: path('M20.285 2l-11.285 11.567-5.286-5.011-3.714 3.716 9 8.728 15-15.285z');
@@ -68,7 +68,7 @@
   .slider { display: grid; grid-template-columns: 58px 1fr 50px 20px 16px; gap: 8px; align-items: center; margin-top: 8px; }
   .slider input[type=range] { width: 100%; margin: 0; }
   .slider input[type=number] { padding: 4px 6px; text-align: right; font-variant-numeric: tabular-nums; }
-  /* Our own arrows, always visible, instead of the ones the browser shows on hover. */
+  /* our own arrows, always visible, instead of the ones the browser shows on hover. */
   .slider input[type=number] { appearance: textfield; height: 30px; }
   .slider input::-webkit-inner-spin-button { display: none; }
   .steps { display: grid; grid-template-rows: 1fr 1fr; height: 30px; margin-left: -5px; border: 1px solid var(--line); background: var(--field); }

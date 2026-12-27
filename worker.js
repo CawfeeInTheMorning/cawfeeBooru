@@ -1,4 +1,4 @@
-// Invisible page that fetches files, converts Pixiv animations, and hands
+// invisible page that fetches files, converts pixiv animations, and hands
 // the result to background.js to be saved.
 
 const EXT_BY_MIME = {
@@ -29,7 +29,7 @@ async function fetchFile(url, onProgress) {
     if (done) break;
     parts.push(value);
     loaded += value.length;
-    // Show megabytes instead if the server does not say how big the file is.
+    // show megabytes instead if the server does not say how big the file is.
     const text = total
       ? `${Math.min(100, Math.floor((loaded / total) * 100))}%`
       : `${(loaded / 1e6).toFixed(1)} MB`;
@@ -39,7 +39,7 @@ async function fetchFile(url, onProgress) {
   return new Blob(parts, { type });
 }
 
-// Pixiv animations arrive as a zip of still frames plus a delay for each one.
+// pixiv animations arrive as a zip of still frames plus a delay for each one.
 async function animationToWebm(zipBlob, { frames, mime_type: type }) {
   const zip = await JSZip.loadAsync(await zipBlob.arrayBuffer());
   const readFrame = async ({ file }) =>
@@ -83,7 +83,7 @@ async function animationToWebm(zipBlob, { frames, mime_type: type }) {
     const bitmap = await readFrame(frames[i]);
     encode(bitmap, frames[i].delay, i % 60 === 0);
     if (i === frames.length - 1) {
-      // Repeat the last frame so players show it for its full delay.
+      // repeat the last frame so players show it for its full delay.
       time -= 1;
       encode(bitmap, 1, false);
     }
