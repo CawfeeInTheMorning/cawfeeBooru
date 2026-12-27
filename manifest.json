@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "cawfeeBooru",
-  "version": "1.3.8",
+  "version": "1.3.9",
   "description": "One-click original-quality downloads from booru sites, Pixiv, X, Nijie and Sankaku.",
   "minimum_chrome_version": "116",
   "icons": {
@@ -42,6 +42,17 @@
         "https://pawchive.pw/*",
         "https://hentaienvy.com/*",
         "https://danbooru.donmai.us/*",
+        "https://aibooru.online/*",
+        "https://derpibooru.org/*",
+        "https://furbooru.org/*",
+        "https://e-shuushuu.net/*",
+        "https://wallhaven.cc/*",
+        "https://www.artstation.com/*",
+        "https://www.behance.net/*",
+        "https://bsky.app/*",
+        "https://www.pinterest.com/*",
+        "https://www.pinterest.ca/*",
+        "https://www.pinterest.co.uk/*",
         "https://yande.re/*",
         "https://konachan.com/*",
         "https://konachan.net/*",
@@ -112,6 +123,18 @@
     "https://*.zerochan.net/*",
     "https://*.subscribestar.com/*",
     "https://*.subscribestar.adult/*",
-    "https://d3ts7pb9ldoin4.cloudfront.net/*"
+    "https://d3ts7pb9ldoin4.cloudfront.net/*",
+    "https://*.aibooru.online/*",
+    "https://*.aibooru.download/*",
+    "https://*.derpibooru.org/*",
+    "https://*.derpicdn.net/*",
+    "https://*.furbooru.org/*",
+    "https://*.furrycdn.org/*",
+    "https://*.e-shuushuu.net/*",
+    "https://*.wallhaven.cc/*",
+    "https://*.artstation.com/*",
+    "https://*.behance.net/*",
+    "https://cdn-prod-ccv.adobe.com/*",
+    "https://*.pinimg.com/*"
   ]
 }

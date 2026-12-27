@@ -65,8 +65,11 @@ const EDGES = [
   (y) => 4 + 4 * Math.sin((y / 8) * 2 * Math.PI), // rippled
   (y) => (y < 8 ? 1 : 7), // stepped the other way
   (y) => (y % 8), // saw teeth
+  (y) => 7 - (y % 8), // saw teeth the other way
+  (y) => Math.abs((y % 8) - 3.5) * 2, // two notches
+  (y) => (y % 4 < 2 ? 7 : 2), // blocks
 ];
-// 3 patterns and 10 edges make 30 looks, so every site gets its own.
+// 3 patterns and 13 edges make 39 looks, so every site gets its own.
 siteRows.forEach(({ radio }, i) => {
   const pattern = PATTERNS[i % PATTERNS.length];
   const edge = EDGES[i % EDGES.length];
@@ -97,13 +100,20 @@ function show(typingIn) {
   }
   $('folder').disabled = !values.useFolders;
   $('pixiv').hidden = site !== 'pixiv';
+  $('open').hidden = !site; // "all sites" has no page to go to
   $('nameField').hidden = site === 'twitter';
   $('ownNames').hidden = site !== 'twitter';
 
   for (const { name, title, radio, text } of siteRows) {
     text.textContent = title + (sites[name] ? ' •' : '');
     radio.checked = name === site;
-    if (name === site) $('siteTitle').textContent = title;
+    if (name !== site) continue;
+    $('siteTitle').textContent = title;
+    if (site) {
+      $('open').href = `https://${SITE_LIST[site][1]}/`;
+      $('open').title = `Open ${title}`;
+      $('open').ariaLabel = `Open ${title}`;
+    }
   }
   for (const button of resets) {
     const names = button.dataset.reset.split(' ');

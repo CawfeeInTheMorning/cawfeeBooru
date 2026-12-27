@@ -7,10 +7,11 @@ const EXT_BY_MIME = {
   'application/zip': 'zip', 'application/x-shockwave-flash': 'swf',
 };
 
-async function fetchFile(url, onProgress) {
+// `open` files are public on servers that refuse requests with a login.
+async function fetchFile({ url, open }, onProgress) {
   let res;
   try {
-    res = await fetch(url, { credentials: 'include' });
+    res = await fetch(url, { credentials: open ? 'omit' : 'include' });
   } catch {
     throw new Error('Could not reach the file server.');
   }
@@ -99,7 +100,7 @@ async function animationToWebm(zipBlob, { frames, mime_type: type }) {
 }
 
 async function run(job, send) {
-  let blob = await fetchFile(job.url, (progress) => send({ progress }));
+  let blob = await fetchFile(job, (progress) => send({ progress }));
   let ext = job.ext || EXT_BY_MIME[blob.type] || 'bin';
   if (job.animation) {
     send({ converting: true });

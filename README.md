@@ -17,11 +17,11 @@ i made it for myself because the script i was using broke. now it does a lot mor
 
 ## supported sites
 
-**boorus:** danbooru, gelbooru, safebooru, rule34.xxx, rule34.us, rule34vault, rule34 paheal, yande.re, konachan, sakugabooru, sankaku, e621, e926, e6ai, blep.art, zerochan
+**boorus:** danbooru, gelbooru, safebooru, rule34.xxx, rule34.us, rule34vault, rule34 paheal, yande.re, konachan, sakugabooru, sankaku, e621, e926, e6ai, blep.art, zerochan, derpibooru, furbooru, e-shuushuu, aibooru
 
-**art sites:** pixiv, nijie
+**art sites:** pixiv, nijie, artstation, behance, wallhaven
 
-**social:** x (twitter), reddit
+**social:** x (twitter), bluesky, reddit, pinterest
 
 **subscriptions:** patreon, subscribestar, onlyfans, fansly
 

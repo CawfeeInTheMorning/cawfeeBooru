@@ -11,6 +11,16 @@ const REFERERS = {
   'subscribestar.adult': 'https://www.subscribestar.adult/',
   'd3ts7pb9ldoin4.cloudfront.net': 'https://www.subscribestar.com/', // subscribestar's files
   'donmai.us': 'https://danbooru.donmai.us/',
+  'aibooru.online': 'https://aibooru.online/',
+  'aibooru.download': 'https://aibooru.online/',
+  'derpicdn.net': 'https://derpibooru.org/',
+  'furrycdn.org': 'https://furbooru.org/',
+  'e-shuushuu.net': 'https://e-shuushuu.net/',
+  'wallhaven.cc': 'https://wallhaven.cc/',
+  'behance.net': 'https://www.behance.net/',
+  'cdn-prod-ccv.adobe.com': 'https://www.behance.net/', // behance's videos
+  'artstation.com': 'https://www.artstation.com/',
+  'pinimg.com': 'https://www.pinterest.com/',
   'yande.re': 'https://yande.re/',
   'konachan.com': 'https://konachan.com/',
   'konachan.net': 'https://konachan.net/',

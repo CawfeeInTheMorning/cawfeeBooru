@@ -649,6 +649,211 @@ const hentaienvy = {
     },
   };
 
+  // derpibooru and furbooru run on the same software.
+  const philomena = {
+    link: /^\/(?:images\/)?(\d+)(?:[?#]|$)/,
+    async get(id) {
+      const { image } = await getJSON(`/api/v1/json/images/${id}`);
+      const named = (type) => (image.tags || [])
+        .filter((tag) => tag.startsWith(`${type}:`))
+        .map((tag) => underscore(tag.slice(type.length + 1)));
+      // only the site knows which tags are characters. never fail a download because of them.
+      const params = new URLSearchParams({
+        q: `category:character && (${(image.tags || [])
+          .map((tag) => `name:${tag.replace(/[^\p{L}\p{N} ]/gu, '\\$&')}`)
+          .join(' || ')})`,
+        per_page: '50',
+      });
+      const found = await getJSON(`/api/v1/json/search/tags?${params}`).catch(() => null);
+      const characters = (found?.tags || []).map((tag) => underscore(tag.name));
+      const full = image.representations?.full;
+      // drawings saved as svg are listed as a png copy.
+      const url = image.format === 'svg' ? full?.replace(/\.png$/, '.svg') : full;
+      return {
+        files: [{ url, ext: image.format }],
+        artist: named('artist'),
+        character: [...characters, ...named('oc')],
+      };
+    },
+  };
+
+  const wallhaven = {
+    link: /^\/w\/(\w+)/,
+    async get(id) {
+      // the page also works for wallpapers that need an account. the tag types are only in the api.
+      const [doc, info] = await Promise.all([
+        getDoc(`/w/${id}`),
+        getJSON(`/api/v1/w/${id}`).catch(() => null),
+      ]);
+      const tags = (type) => (info?.data?.tags || [])
+        .filter((tag) => tag.category === type && !/^anime (girls|boys)$/.test(tag.name))
+        .map((tag) => underscore(tag.name));
+      return {
+        files: [{ url: doc.querySelector('#wallpaper')?.src }],
+        artist: tags('Artists'),
+        character: tags('Characters'),
+      };
+    },
+  };
+
+  const shuushuu = {
+    link: /^\/images\/(\d+)(?:[?#]|$)/,
+    async get(id) {
+      const doc = await getDoc(`/images/${id}`);
+      const tags = (type) => [...new Set(texts(doc, `.metadata-sidebar a.badge-main[data-tag-type="${type}"]`))];
+      return {
+        files: [{ url: doc.querySelector('a.image-link[href*="/fullsize/"]')?.href }],
+        artist: tags(3),
+        character: tags(4),
+      };
+    },
+  };
+
+  const artstation = {
+    link: /^\/artwork\/(\w+)/,
+    picture: 'img:not(.rounded-circle)', // thumbnails also hold the artist's round picture
+    async get(id) {
+      const work = await getJSON(`/projects/${id}.json`);
+      const files = await Promise.all(work.assets.map(async ({ asset_type: type, image_url: url, player_embedded: player }) => {
+        const preview = url;
+        if (type === 'image') {
+          // the biggest copy the site gives out. it is a jpg whatever its address says.
+          return /\.gif(?=$|\?)/i.test(url)
+            ? { url, preview }
+            : { url: url.replace('/large/', '/8k/'), ext: 'jpg', preview };
+        }
+        const frame = type === 'video_clip' && new DOMParser().parseFromString(player || '', 'text/html')
+          .querySelector('iframe')?.src;
+        if (!frame) return null; // covers, 3d models and videos from other sites
+        return { url: (await getDoc(frame)).querySelector('video source[src], video[src]')?.src, preview };
+      }));
+      if (!files.some(Boolean)) throw new Error('This post only has a 3D model or a video from another site.');
+      return { files: files.filter(Boolean), artist: [work.user?.full_name], title: work.title };
+    },
+  };
+
+  const pinterest = {
+    link: /^\/pin\/(?:[^/]*--)?(\d+)/,
+    async get(id) {
+      const query = { options: { id, field_set_key: 'detailed' }, context: {} };
+      const answer = await getJSON(
+        `/resource/PinResource/get/?data=${encodeURIComponent(JSON.stringify(query))}`,
+        { headers: { 'x-requested-with': 'XMLHttpRequest', 'x-pinterest-pws-handler': 'www/pin/[id].js' } }
+      );
+      const pin = answer.resource_response.data;
+      const picture = (images) => {
+        const best = images?.orig || images?.originals;
+        return best && { url: best.url, preview: images['236x']?.url || images['170x']?.url };
+      };
+      const video = (source, images) => {
+        const [best] = Object.values(source?.video_list || {})
+          .sort((a, b) => /\.mp4/.test(b.url) - /\.mp4/.test(a.url) || (b.width || 0) - (a.width || 0));
+        if (!best) return null;
+        // some only list a stream. the same video is also there as one file.
+        const url = best.url.replace(/\/hls\/(.+)\.m3u8.*$/, '/720p/$1.mp4');
+        return { url, ext: 'mp4', preview: picture(images)?.url || best.thumbnail };
+      };
+      const pages = (pin.story_pin_data?.pages || []).flatMap((page) =>
+        (page.blocks || []).map((block) => video(block.video) || picture(block.image?.images)));
+      const slides = (pin.carousel_data?.carousel_slots || []).map((slot) => picture(slot.images));
+      const several = [pages, slides].map((list) => list.filter(Boolean)).find((list) => list.length);
+      return {
+        files: several || [video(pin.videos, pin.images) || picture(pin.images)].filter(Boolean),
+        artist: [pin.native_creator?.username || pin.pinner?.username],
+        title: pin.title || pin.grid_title,
+      };
+    },
+  };
+
+  // post id -> who posted it, noted while looking for pictures.
+  const bskyAuthors = new Map();
+  const bluesky = {
+    find() {
+      const found = [];
+      const seen = 'img[src*="cdn.bsky.app/img/feed_"], [style*="video.bsky.app/watch/"]';
+      for (const image of document.querySelectorAll(seen)) {
+        const post = image.closest('[data-testid^="feedItem-by-"], [data-testid^="postThreadItem-by-"]');
+        const card = image.closest('a[href]');
+        if (!post || (card && !card.pathname.includes('/post/'))) continue; // preview of a website
+        // a post's date links to it and comes before its pictures. the opened post has no such link.
+        const above = [...post.querySelectorAll('a[data-tooltip][href*="/post/"]')]
+          .filter((link) => link.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING);
+        const path = above.at(-1)?.pathname || location.pathname;
+        const [, author, id] = /^\/profile\/([^/]+)\/post\/(\w+)$/.exec(path) || [];
+        if (!id) continue;
+        bskyAuthors.set(id, author);
+        // a quoted post is a card of its own that does not say its id.
+        const inner = image.closest('[role="link"]');
+        const quoted = inner && inner !== post && post.contains(inner) && !inner.querySelector('a[data-tooltip]');
+        found.push({ id: quoted ? `${id}_quote` : id, image, link: post });
+      }
+      return found;
+    },
+    async get(id) {
+      const load = async (uri) => {
+        const params = new URLSearchParams({ uri, depth: '0', parentHeight: '0' });
+        const { thread } = await getJSON(`https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread?${params}`);
+        if (!thread.post) throw new Error('This post is deleted or hidden.');
+        return thread.post;
+      };
+      const [own, quote] = id.split('_');
+      let post = await load(`at://${bskyAuthors.get(own)}/app.bsky.feed.post/${own}`);
+      if (quote) post = await load((post.record.embed.record.record || post.record.embed.record).uri);
+      const { author, record, embed } = post;
+      const media = record.embed?.media || record.embed || {};
+      const shown = embed?.media || embed || {};
+      // the site only shows smaller copies. the originals are on the server that hosts the account.
+      const account = await getJSON(author.did.startsWith('did:web:')
+        ? `https://${author.did.slice(8)}/.well-known/did.json`
+        : `https://plc.directory/${author.did}`);
+      const server = account.service.find(({ type }) => type === 'AtprotoPersonalDataServer').serviceEndpoint;
+      const files = [...(media.images || []).map(({ image }) => image), media.video].filter(Boolean).map((blob, i) => {
+        const cid = blob.ref?.$link || blob.cid;
+        return {
+          url: `${server}/xrpc/com.atproto.sync.getBlob?${new URLSearchParams({ did: author.did, cid })}`,
+          ext: blob.mimeType?.split('/')[1]?.replace('jpeg', 'jpg'),
+          preview: shown.images?.[i]?.thumb || shown.thumbnail,
+          open: true,
+        };
+      });
+      return { files, artist: [author.handle] };
+    },
+  };
+
+  const behance = {
+    link: /^\/gallery\/(\d+)/,
+    async get(id) {
+      const doc = await getDoc(`/gallery/${id}/project`);
+      const state = JSON.parse(doc.querySelector('#beconfig-store_state')?.textContent || '{}');
+      const project = state.project?.project;
+      if (!project) throw new Error('Could not read this project. Refresh the page and try again.');
+      const picture = ({ imageSizes: sizes }) => {
+        // every size sits in a folder of its own. the original is always there, but not always listed.
+        const any = sizes?.size_disp?.url || sizes?.allAvailable?.find(({ url }) => url)?.url;
+        return any && { url: any.replace(/\/project_modules\/[^/]+\//, '/project_modules/source/'), preview: any };
+      };
+      const video = async ({ embed }) => {
+        const frame = new DOMParser().parseFromString(embed || '', 'text/html').querySelector('iframe')?.src;
+        if (!frame?.startsWith('https://www-ccv.adobe.io/')) return null;
+        const page = await (await request(frame)).text();
+        // the number in the name is the height.
+        const height = (url) => Number(/_(\d+)\.mp4/.exec(url)?.[1]) || 0;
+        const [best] = (page.match(/https:[^"'\s<>]+\.mp4[^"'\s<>]*/g) || []).sort((a, b) => height(b) - height(a));
+        return best && { url: best.replaceAll('&amp;', '&').replaceAll('\\u0026', '&'), ext: 'mp4' };
+      };
+      const files = await Promise.all((project.allModules || []).flatMap((module) => {
+        if (module.components) return module.components.map(picture);
+        return module.__typename === 'VideoModule' ? video(module) : picture(module);
+      }));
+      if (!files.some(Boolean)) throw new Error('This project only has text or a video from another site.');
+      return {
+        files: files.filter(Boolean),
+        artist: (project.owners || []).map((owner) => owner.displayName),
+        title: project.name,
+      };
+    },
+  };
+
   const SITES = {
     'www.pixiv.net': ['pixiv', pixiv],
     'rule34.xxx': ['rule34', gelbooruStyle],
@@ -662,6 +867,15 @@ const hentaienvy = {
     'subscribestar.com': ['subscribestar', subscribestar],
     'www.subscribestar.adult': ['subscribestar', subscribestar],
     'subscribestar.adult': ['subscribestar', subscribestar],
+    'aibooru.online': ['aibooru', danbooru],
+    'derpibooru.org': ['derpibooru', philomena],
+    'furbooru.org': ['furbooru', philomena],
+    'e-shuushuu.net': ['e-shuushuu', shuushuu],
+    'wallhaven.cc': ['wallhaven', wallhaven],
+    'www.artstation.com': ['artstation', artstation],
+    'www.pinterest.com': ['pinterest', pinterest],
+    'www.pinterest.ca': ['pinterest', pinterest],
+    'www.pinterest.co.uk': ['pinterest', pinterest],
     'yande.re': ['yande.re', moebooru],
     'konachan.com': ['konachan', moebooru],
     'konachan.net': ['konachan', moebooru],
@@ -675,6 +889,8 @@ const hentaienvy = {
     'rule34.paheal.net': ['paheal', paheal],
     'rule34.us': ['rule34us', rule34us],
     'x.com': ['twitter', twitter],
+    'bsky.app': ['bluesky', bluesky],
+    'www.behance.net': ['behance', behance],
     'www.reddit.com': ['reddit', reddit],
     'www.patreon.com': ['patreon', patreon],
     'onlyfans.com': ['onlyfans', subscription],
@@ -856,7 +1072,7 @@ const hentaienvy = {
     const folder = settings.useFolders
       ? settings.folder.split('/').map((part) => fillTemplate(part, id, post)).filter(Boolean)
       : [];
-    for (const [i, { url, ext, animation, number, name: ownName }] of files.entries()) {
+    for (const [i, { url, ext, animation, open, number, name: ownName }] of files.entries()) {
       const count = files.length > 1 ? `${i + 1}/${files.length} ` : '';
       setStatus(id, `${count}0%`);
       const bar = smoothProgress((percent) => setStatus(id, count + percent));
@@ -865,6 +1081,7 @@ const hentaienvy = {
           {
             url,
             ext: ext || extFromUrl(url),
+            open,
             animation: settings.convertPixivAnimations ? animation : undefined,
             path: [...folder, ownName || (total > 1 ? `${name}_p${number}` : name)].join('/'),
           },
@@ -1391,7 +1608,8 @@ const hentaienvy = {
   }
 
   const MAIN_MEDIA = [
-    '#gelcomVideoContainer', '#gelcomVideoPlayer', '#image', '#main_image',
+    '#gelcomVideoContainer', '#gelcomVideoPlayer', '#image', '#main_image', '#wallpaper',
+    '[data-test-id="pin-closeup-image"] :is(img, video)',
     '#image-container :is(img, video)', 'section.image-container :is(img, video)',
     '.content_push > :is(video, img[width])',
     '#img_filter :is(img[src*="pic.nijie.net"], video)', '#view_img',
@@ -1421,9 +1639,9 @@ const hentaienvy = {
     const images = [];
     for (const link of document.querySelectorAll('a[href]')) {
       const id = postIdFrom(link.href);
-      if (!id || id === pageId || /^(prev|next)$/.test(link.rel)) continue; // arrows are not images
+      if (!id || id === pageId || link.matches('[rel=prev], [rel=next], .nav-overlay')) continue; // arrows are not images
       const image =
-        link.querySelector('img, video, canvas') || (link.textContent.trim() ? null : link);
+        link.querySelector(site.picture || 'img, video, canvas') || (link.textContent.trim() ? null : link);
       if (image) images.push({ id, image, link }); // otherwise it is a plain text link
     }
     return images;
