@@ -37,7 +37,7 @@ the subscription sites only work with what your own account can already open. lo
 find these in the settings after picking the site.
 
 - **boorus:** pick a size for the picture on a post (fit to screen, fit to width, or the full size original), dim posts you already downloaded, and remember the video volume. gelbooru, rule34.xxx, safebooru and zerochan also get arrow keys for previous and next
-- **x:** hide the grok, premium, calls and ads tabs, the logo, "what's happening" and "who to follow", and open home on "following"
+- **x:** hide the grok, premium, calls and ads tabs, the logo, "what's happening", "who to follow", "live on x" and the grok and premium offers, and open home on "following"
 - **reddit:** open images directly instead of in reddit's viewer page, and hide games, explore, news, popular, ask / answers, premium, trending searches, recent communities, custom feeds and recent posts
 - **pixiv:** dim works marked as ai-generated
 - **pinterest:** dim shopping pins

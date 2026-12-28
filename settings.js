@@ -30,7 +30,7 @@ const fields = [
   'filename', 'useFolders', 'folder', 'convertPixivAnimations', 'enabled',
   'imageSize', 'dimDownloaded', 'rememberVolume', 'arrowKeys',
   'realGifs', 'hideGrok', 'hidePremium', 'hideCalls', 'hideAds', 'hideLogo',
-  'hideHappening', 'hideWhoToFollow', 'homeFollowing',
+  'hideHappening', 'hideWhoToFollow', 'hideLive', 'hideOffers', 'homeFollowing',
   'directImages', 'hideGames', 'hideExplore', 'hideNews', 'hidePopular', 'hideAnswers',
   'hideRedditPremium', 'hideTrending', 'hideRecentCommunities', 'hideCustomFeeds', 'hideRecentPosts',
   'dimAi', 'dimShopping', 'hidePatreonSidebar', 'autoLoadMore', 'hideSuggested',

@@ -28,6 +28,8 @@
       hideLogo: 'a[href="/home"]:has(svg[viewBox="0 0 240 240"]), header h1 a[href="/home"]',
       hideHappening: '[data-cawfee-box="happening"]',
       hideWhoToFollow: '[data-cawfee-box="follow"]',
+      hideLive: '[data-cawfee-card="live"]',
+      hideOffers: '[data-cawfee-card="offer"]',
     },
     reddit: {
       hideGames: 'faceplate-tracker[noun="games_drawer"], faceplate-tracker[noun="games_drawer"] + hr, left-nav-games-section, games-section-badge-controller, a[href*="/r/GamesOnReddit"]',
@@ -53,6 +55,12 @@
   }[siteName] || {};
   // the logo leaves its space behind, so the tabs below it stay where they are.
   const hide = (name) => (name === 'hideLogo' ? 'visibility: hidden' : 'display: none');
+  // that space must not take clicks: not the parts inside the logo, and not the box around it.
+  const NO_LOGO_CLICKS = `
+    :is(${HIDE.hideLogo}) * { visibility: hidden !important; }
+    :is(${HIDE.hideLogo}), :is(${HIDE.hideLogo}) *,
+    :is(h1, div):has(> a[href="/home"]:only-child svg[viewBox="0 0 240 240"]),
+    header h1:has(> a[href="/home"]:only-child) { pointer-events: none !important; }`;
 
   const sheet = new CSSStyleSheet();
   const DIM = `
@@ -70,7 +78,8 @@
     settings = settingsFor(readSettings(saved), siteName);
     const hidden = Object.keys(HIDE).filter((name) => settings[name]);
     sheet.replaceSync(
-      hidden.map((name) => `${HIDE[name]} { ${hide(name)} !important; }`).join('\n') + DIM + SIZES
+      hidden.map((name) => `${HIDE[name]} { ${hide(name)} !important; }`).join('\n') +
+      (settings.hideLogo ? NO_LOGO_CLICKS : '') + DIM + SIZES
     );
   }
 
@@ -108,6 +117,45 @@
     return boxes;
   }
 
+  // the cards for live shows and for x's own offers (grok, premium) in the right column. these
+  // are found by their rounded frame, and told apart by where their links go.
+  const COLUMN = ':is(main ~ aside, [data-testid="sidebarColumn"])';
+  const LIVE = 'a[href^="/i/spaces/"], a[href^="/i/broadcasts/"]';
+  const OTHER = 'a[href^="/explore"], a[href^="/i/connect_people"], a[href^="/search"], a[href*="/status/"], [data-testid="trend"], article, nav, input';
+  const isProfile = (link) => /^\/\w{1,15}\/?$/.test(link.getAttribute('href'));
+  const CARDS = {
+    hideLive: ['live', (card) =>
+      !card.querySelector(OTHER) && (card.querySelector(LIVE) || /^\s*Live on X/.test(card.textContent))],
+    hideOffers: ['offer', (card) =>
+      !card.querySelector(`${OTHER}, ${LIVE}`) && ![...card.querySelectorAll('a[href]')].some(isProfile) &&
+      card.querySelector('a[href], button') && /Grok|Premium/.test(card.textContent)],
+  };
+  function findCards() {
+    const cards = new Set();
+    for (const start of document.querySelectorAll(`${COLUMN} :is(a[href], button)`)) {
+      let card = null;
+      for (let el = start; el && !el.matches(COLUMN); el = el.parentElement) {
+        if (el.offsetWidth < 250 || el.offsetWidth > 450 || el.offsetHeight < 90) continue;
+        if (parseFloat(getComputedStyle(el).borderTopLeftRadius) >= 8) card = el; // the outermost one counts
+      }
+      if (card) cards.add(card);
+    }
+    return [...cards];
+  }
+
+  // stops clicks that land on the hidden logo, in case something around it takes them.
+  function skipLogo(event) {
+    if (!settings.hideLogo) return;
+    for (const logo of document.querySelectorAll(HIDE.hideLogo)) {
+      const { left, right, top, bottom } = logo.getBoundingClientRect();
+      const inside = event.clientX >= left && event.clientX < right && event.clientY >= top && event.clientY < bottom;
+      // something else on top, like an open menu, still works.
+      if (!inside || !(event.target.contains(logo) || logo.contains(event.target))) continue;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }
+
   let homeOpened = false; // whether "following" was picked since coming to the home page
   function openFollowing() {
     if (location.pathname !== '/home') homeOpened = false;
@@ -125,6 +173,11 @@
       // a hidden box has no width, so keep the ones already found.
       const known = [...document.querySelectorAll(`[data-cawfee-box="${box[0]}"]`)].filter((el) => !holdsMore(el));
       mark('data-cawfee-box', settings[name] ? [...known, ...findBoxes(box)] : [], box[0]);
+    }
+    const cards = settings.hideLive || settings.hideOffers ? findCards() : [];
+    for (const [name, [kind, fits]] of Object.entries(CARDS)) {
+      const known = document.querySelectorAll(`[data-cawfee-card="${kind}"]`);
+      mark('data-cawfee-card', settings[name] ? [...known, ...cards].filter(fits) : [], kind);
     }
     if (settings.homeFollowing) openFollowing();
   }
@@ -295,6 +348,7 @@
   readChanges((await chrome.storage.local.get('settings')).settings);
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   if (siteName === 'reddit' && settings.directImages) leaveViewer();
+  if (siteName === 'twitter') for (const type of ['click', 'auxclick']) window.addEventListener(type, skipLogo, true);
   if (isBooru) watchVolume();
   else {
     update();
