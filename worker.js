@@ -1,4 +1,4 @@
-// invisible page that fetches files, converts pixiv animations, and hands
+// invisible page that fetches files, converts pixiv animations and x's gifs, and hands
 // the result to background.js to be saved.
 
 const EXT_BY_MIME = {
@@ -110,6 +110,17 @@ async function run(job, send) {
     } catch (error) {
       console.error(error);
       send({ warning: 'Could not convert the animation, so the frames were saved as a zip.' });
+    }
+  }
+  if (job.gif) {
+    send({ converting: true });
+    try {
+      const { videoToGif } = await import('./gif.js');
+      blob = await videoToGif(blob);
+      ext = 'gif';
+    } catch (error) {
+      console.error(error);
+      send({ warning: 'Could not convert this gif, so it was saved as a video.' });
     }
   }
   const url = URL.createObjectURL(blob);

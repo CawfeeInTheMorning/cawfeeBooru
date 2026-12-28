@@ -7,7 +7,7 @@
     color-scheme: light dark;
     --line: light-dark(#d5dbe3, #3a4049); --soft: light-dark(#5a6573, #a3adba);
     --field: light-dark(#fff, #15181c); --page: light-dark(#f6f8fb, #1e2227);
-    --text: light-dark(#111, #eef2f6); --blue: #3d9bff;
+    --text: light-dark(#111, #eef2f6); --blue: #3d9bff; --red: #ff4d4d;
   }
   * { box-sizing: border-box; }
   body {
@@ -31,6 +31,12 @@
     background: var(--dither) right / 48px 32px no-repeat, linear-gradient(90deg, var(--blue) calc(100% - 48px), #000 0);
     color: #111; font-weight: 600; image-rendering: pixelated;
   }
+  /* sites that are switched off. the chosen one turns red, and so do its sliders. */
+  #sites .off { text-decoration: line-through; opacity: .6; }
+  #sites :checked + .off { opacity: 1; }
+  .siteOff #sites label:has(:checked) {
+    background: var(--dither-off) right / 48px 32px no-repeat, linear-gradient(90deg, var(--red) calc(100% - 48px), #000 0);
+  }
   #sites label:has(:focus-visible) { outline: 2px solid #fff; outline-offset: -2px; }
   #sites input { position: absolute; opacity: 0; pointer-events: none; }
   main { padding: 12px 16px; overflow-y: auto; }
@@ -40,6 +46,15 @@
   #open { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); background: var(--field); color: inherit; }
   #open:hover { border-color: var(--blue); background: var(--blue); color: #111; }
   #open svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
+  /* a light switch: up and blue is on, down and gray is off. */
+  #enabled { place-items: start center; width: 18px; height: 26px; margin: 0; padding: 2px; background: var(--field); }
+  #enabled::before {
+    content: ''; width: 12px; height: 10px; margin: 0; background: var(--soft);
+    clip-path: none; transform: translateY(10px); transition: transform .15s;
+  }
+  #enabled:checked { background: var(--blue); }
+  #enabled:checked::before { background: #111; transform: none; }
+  @media (prefers-reduced-motion: reduce) { #enabled::before { transition: none; } }
   section { margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--line); }
   .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   h2 { margin: 0; font-size: 14px; }
@@ -48,11 +63,16 @@
     background: var(--field); color: inherit; font: inherit;
   }
   input[type=text] { margin-top: 4px; font: 13px ui-monospace, Consolas, monospace; }
+  select {
+    display: block; width: 100%; margin-top: 4px; padding: 6px 4px; border: 1px solid var(--line); border-radius: 0;
+    background: var(--field); color: inherit; font: inherit;
+  }
   input:disabled { opacity: .5; }
   :focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
   /* sliders that fill up like the loading bar. --bar is drawn in settings.js. */
   input[type=range] { appearance: none; height: 18px; border: 1px solid var(--line); background: var(--field); cursor: ew-resize; }
   input[type=range]:hover { border-color: var(--blue); }
+  .siteOff input[type=range]:hover { border-color: var(--red); }
   input[type=range]::-webkit-slider-runnable-track {
     height: 16px; background: var(--bar) 0 0 / auto 16px no-repeat; image-rendering: pixelated;
   }
@@ -85,6 +105,7 @@
   #ownNames { margin: 0 0 10px; }
   small, #note, #ownNames { display: block; color: var(--soft); font-size: 12px; }
   .files label { display: block; margin-bottom: 10px; }
+  .files .pair { display: grid; grid-template-columns: 1fr 1fr; }
   .files .check { display: flex; gap: 8px; align-items: flex-start; }
   code { font: 12px ui-monospace, Consolas, monospace; }
   button { padding: 2px 0; border: 0; background: none; color: light-dark(#0b62c4, #7cbcff); font: 12px system-ui, sans-serif; cursor: pointer; }
@@ -100,7 +121,7 @@
 </nav>
 
 <main>
-<div class="title"><h2 id="siteTitle"></h2><span id="saved" role="status"></span><a id="open" target="_blank" rel="noreferrer"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M4 2H10V8"/></svg></a></div>
+<div class="title"><h2 id="siteTitle"></h2><span id="saved" role="status"></span><input type="checkbox" role="switch" id="enabled" aria-label="Download button on this site"><a id="open" target="_blank" rel="noreferrer"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M4 2H10V8"/></svg></a></div>
 <p id="note"></p>
 
 <section>
@@ -114,14 +135,79 @@
   <div class="head"><h2>Files</h2><button type="button" data-reset="filename useFolders folder"></button></div>
   <label id="nameField">File name <input type="text" id="filename" spellcheck="false"></label>
   <p id="ownNames" hidden>x posts keep their own file names, like <code>[twitter] artist—date—post—image</code>.</p>
-  <label class="check"><input type="checkbox" id="useFolders"> <span>Sort into folders inside Downloads</span></label>
+  <label class="check"><input type="checkbox" id="useFolders"> <span>Download into Folders</span></label>
   <label>Folder <input type="text" id="folder" spellcheck="false"></label>
   <small>You can use <code>{site}</code> <code>{id}</code> <code>{artist}</code> <code>{character}</code> <code>{title}</code> <code>{md5}</code></small>
 </section>
 
-<section class="files" id="pixiv">
+<section class="files" data-site="twitter">
+  <div class="head"><h2>X (Twitter)</h2></div>
+  <label class="check"><input type="checkbox" id="realGifs"> <span>Save GIFs as .gif files <small>Off saves them as .mp4 videos.</small></span></label>
+</section>
+
+<section class="files" data-site="twitter">
+  <div class="head"><h2>Quality of Life</h2></div>
+  <div class="pair">
+    <label class="check"><input type="checkbox" id="hideGrok"> <span>Hide Grok tab</span></label>
+    <label class="check"><input type="checkbox" id="hidePremium"> <span>Hide Premium tab</span></label>
+    <label class="check"><input type="checkbox" id="hideCalls"> <span>Hide Calls tab</span></label>
+    <label class="check"><input type="checkbox" id="hideAds"> <span>Hide Ads tab</span></label>
+    <label class="check"><input type="checkbox" id="hideLogo"> <span>Hide X logo</span></label>
+    <label class="check"><input type="checkbox" id="hideHappening"> <span>Hide What’s happening</span></label>
+    <label class="check"><input type="checkbox" id="hideWhoToFollow"> <span>Hide Who to follow</span></label>
+  </div>
+  <label class="check"><input type="checkbox" id="homeFollowing"> <span>Open Home on Following</span></label>
+</section>
+
+<section class="files" data-group="boorus">
+  <div class="head"><h2 id="boorusTitle">Quality of Life</h2><button type="button" data-reset="imageSize dimDownloaded rememberVolume arrowKeys"></button></div>
+  <label>Image size on posts <select id="imageSize"><option value="site">Leave it to the site</option><option value="screen">Fit to screen</option><option value="width">Fit to width</option><option value="full">Full size original</option></select></label>
+  <label class="check"><input type="checkbox" id="dimDownloaded"> <span>Dim posts you already downloaded</span></label>
+  <label class="check"><input type="checkbox" id="rememberVolume"> <span>Remember video volume</span></label>
+  <div data-group="arrows"><label class="check"><input type="checkbox" id="arrowKeys"> <span>Arrow keys for previous and next <small>Gelbooru, rule34.xxx, Safebooru and Zerochan.</small></span></label></div>
+</section>
+
+<section class="files" data-site="reddit">
+  <div class="head"><h2>Quality of Life</h2></div>
+  <label class="check"><input type="checkbox" id="directImages"> <span>Open images directly <small>Skips Reddit’s viewer page when an image opens in its own tab.</small></span></label>
+  <div class="pair">
+    <label class="check"><input type="checkbox" id="hideGames"> <span>Hide Games</span></label>
+    <label class="check"><input type="checkbox" id="hideExplore"> <span>Hide Explore</span></label>
+    <label class="check"><input type="checkbox" id="hideNews"> <span>Hide News</span></label>
+    <label class="check"><input type="checkbox" id="hidePopular"> <span>Hide Popular</span></label>
+    <label class="check"><input type="checkbox" id="hideAnswers"> <span>Hide Ask / Answers</span></label>
+    <label class="check"><input type="checkbox" id="hideRedditPremium"> <span>Hide Premium</span></label>
+    <label class="check"><input type="checkbox" id="hideTrending"> <span>Hide trending searches</span></label>
+    <label class="check"><input type="checkbox" id="hideRecentCommunities"> <span>Hide recent communities</span></label>
+    <label class="check"><input type="checkbox" id="hideCustomFeeds"> <span>Hide custom feeds</span></label>
+    <label class="check"><input type="checkbox" id="hideRecentPosts"> <span>Hide recent posts</span></label>
+  </div>
+</section>
+
+<section class="files" data-site="bluesky">
+  <div class="head"><h2>Quality of Life</h2></div>
+  <label class="check"><input type="checkbox" id="hideSuggested"> <span>Hide “Suggested for you”</span></label>
+</section>
+
+<section class="files" data-site="patreon">
+  <div class="head"><h2>Quality of Life</h2></div>
+  <label class="check"><input type="checkbox" id="autoLoadMore"> <span>Load more posts while scrolling</span></label>
+  <label class="check"><input type="checkbox" id="hidePatreonSidebar"> <span>Hide sidebar</span></label>
+</section>
+
+<section class="files" data-site="pinterest">
+  <div class="head"><h2>Quality of Life</h2></div>
+  <label class="check"><input type="checkbox" id="dimShopping"> <span>Dim shopping pins <small>Pins with a price. Point at one to see it normally.</small></span></label>
+</section>
+
+<section class="files" id="pixiv" data-site="pixiv">
   <div class="head"><h2>Pixiv</h2></div>
   <label class="check"><input type="checkbox" id="convertPixivAnimations"> <span>Save Pixiv animations as video <small>Off saves a zip of the frames.</small></span></label>
+</section>
+
+<section class="files" data-site="pixiv">
+  <div class="head"><h2>Quality of Life</h2></div>
+  <label class="check"><input type="checkbox" id="dimAi"> <span>Dim AI works <small>Works marked as AI-generated. Point at one to see it normally.</small></span></label>
 </section>
 </main>
 <script src="defaults.js"></script>

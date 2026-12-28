@@ -1,5 +1,7 @@
 // runs in the background: prepares the worker page and saves finished files.
 
+importScripts('defaults.js');
+
 // file servers that only answer when the request looks like it came from the site.
 const REFERERS = {
   'i.pximg.net': 'https://www.pixiv.net/',
@@ -27,6 +29,7 @@ const REFERERS = {
   'sakugabooru.com': 'https://www.sakugabooru.com/',
   'safebooru.org': 'https://safebooru.org/',
   'gelbooru.com': 'https://gelbooru.com/',
+  'e461.net': 'https://e461.net/',
   'e621.net': 'https://e621.net/',
   'e926.net': 'https://e926.net/',
   'e6ai.net': 'https://e6ai.net/',
@@ -63,6 +66,33 @@ async function setReferers() {
     })),
   });
 }
+
+// reddit's picture server sends browsers a whole page, unless they only ask for a picture.
+const DIRECT_IMAGES = 1;
+async function setDirectImages(saved) {
+  const { directImages } = settingsFor(readSettings(saved), 'reddit');
+  await chrome.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds: [DIRECT_IMAGES],
+    addRules: !directImages ? [] : [{
+      id: DIRECT_IMAGES,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [{ header: 'Accept', operation: 'set', value: 'image/avif,image/webp,*/*' }],
+      },
+      condition: {
+        requestDomains: ['redd.it'],
+        excludedRequestDomains: ['v.redd.it'],
+        resourceTypes: ['main_frame'],
+      },
+    }],
+  });
+}
+chrome.storage.onChanged.addListener(({ settings }) => {
+  if (settings) setDirectImages(settings.newValue);
+});
+chrome.runtime.onInstalled.addListener(async () => {
+  setDirectImages((await chrome.storage.local.get('settings')).settings);
+});
 
 async function openWorker() {
   await setReferers();

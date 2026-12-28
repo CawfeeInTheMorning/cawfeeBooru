@@ -1,0 +1,305 @@
+// the quality of life switches: hides, dims and tidies parts of the sites, as chosen in the
+// settings. starts before the page shows up, so nothing flashes by first.
+(async () => {
+  'use strict';
+  const siteName = Object.keys(SITE_LIST).find((name) => SITE_LIST[name].slice(1).includes(location.hostname));
+  if (!siteName) return;
+  const isBooru = SITE_GROUPS.boorus.includes(siteName);
+
+  // ───────────── hiding ─────────────
+  // setting -> what it hides. all of it is plain css, so it also works on parts that load later.
+  const places = ':is(nav, header, [role="menu"])'; // x's sidebar, and the menu behind "more"
+  const tab = (...links) => `${places} a:is(${links.map((link) => `[href${link}"]`).join(', ')})`;
+  // a tab at the top of reddit's sidebar, by its name or by where it goes.
+  const redditTab = (id, link) => `#${id}, :host(left-nav-top-section) :is(li:has(a[href="${link}"]), a[href="${link}"])`;
+  // a part of reddit's sidebar that folds open and shut, with the line below it.
+  const redditFold = (id) => {
+    const fold = `faceplate-expandable-section-helper:has(> details > summary[aria-controls="${id}"])`;
+    return `${fold}, ${fold} + hr`;
+  };
+  const HIDE = {
+    twitter: {
+      hideGrok: tab('="/i/grok', '^="/i/grok?', '^="https://grok.com/'),
+      hidePremium: tab('="/i/premium', '^="/i/premium?', '^="/i/premium_sign_up'),
+      hideCalls: tab('="/i/calls', '^="/i/calls?'),
+      hideAds: tab('^="https://ads.x.com', '^="https://ads.twitter.com'),
+      // the logo links to the home page like the home tab does, but only the logo has this drawing.
+      // the second one is for x's older layout.
+      hideLogo: 'a[href="/home"]:has(svg[viewBox="0 0 240 240"]), header h1 a[href="/home"]',
+      hideHappening: '[data-cawfee-box="happening"]',
+      hideWhoToFollow: '[data-cawfee-box="follow"]',
+    },
+    reddit: {
+      hideGames: 'faceplate-tracker[noun="games_drawer"], faceplate-tracker[noun="games_drawer"] + hr, left-nav-games-section, games-section-badge-controller, a[href*="/r/GamesOnReddit"]',
+      hideExplore: '#explore-communities, a[href="/explore"], a[href="/explore/"], a[href^="/explore/?"], a[href^="/explore?"]',
+      hideNews: redditTab('news-posts', '/news/'),
+      hidePopular: redditTab('popular-posts', '/r/popular/'),
+      hideAnswers: '#answers-nav-button, #answers-suggested-queries-m3, a[href^="/answers"], faceplate-tracker[noun="gen_guides_sidebar"]',
+      hideRedditPremium: 'a[href^="/premium"], a[href^="https://www.reddit.com/premium"]',
+      hideTrending: '#reddit-trending-searches-partial-container, div:has(> #reddit-trending-searches-partial-container)',
+      hideRecentCommunities: `#recent-communities-section, reddit-recent-pages, reddit-recent-pages + hr, left-nav-recent-communities, ${redditFold('RECENT')}`,
+      hideCustomFeeds: `left-nav-multireddits-controller, ${redditFold('multireddits_section')}`,
+      hideRecentPosts: 'recent-posts',
+    },
+    bluesky: {
+      // the box is found by the row of profile cards in it, so it works in every language.
+      // the second one is for bluesky's newer version of the same box.
+      hideSuggested: [
+        'div:has(> div > div > div > [data-testid^="profileCard-"] > [data-testid="CardOuter"])',
+        'div:has(> div > [data-testid="suggestedFollowsGallery"])',
+      ].join(', '),
+    },
+    patreon: { hidePatreonSidebar: '#main-app-navigation' },
+  }[siteName] || {};
+  // the logo leaves its space behind, so the tabs below it stay where they are.
+  const hide = (name) => (name === 'hideLogo' ? 'visibility: hidden' : 'display: none');
+
+  const sheet = new CSSStyleSheet();
+  const DIM = `
+    [data-cawfee-dim] { opacity: .25 !important; transition: opacity .15s; }
+    [data-cawfee-dim]:hover { opacity: 1 !important; }`;
+  // the size chosen for the picture on a post. content.js marks the picture.
+  const SIZES = `
+    [data-cawfee-size] { width: auto !important; height: auto !important; min-width: 0 !important; min-height: 0 !important; }
+    [data-cawfee-size="screen"] { max-width: 100% !important; max-height: calc(100vh - 16px) !important; }
+    [data-cawfee-size="width"] { max-width: 100% !important; max-height: none !important; }
+    [data-cawfee-size="full"] { max-width: none !important; max-height: none !important; }`;
+
+  let settings;
+  function readChanges(saved) {
+    settings = settingsFor(readSettings(saved), siteName);
+    const hidden = Object.keys(HIDE).filter((name) => settings[name]);
+    sheet.replaceSync(
+      hidden.map((name) => `${HIDE[name]} { ${hide(name)} !important; }`).join('\n') + DIM + SIZES
+    );
+  }
+
+  // marks exactly these elements, and takes the mark off all others.
+  function mark(name, elements, value = '') {
+    const wanted = new Set(elements);
+    for (const el of document.querySelectorAll(`[${name}${value && `="${value}"`}]`)) {
+      if (!wanted.has(el)) el.removeAttribute(name);
+    }
+    for (const el of wanted) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+  }
+
+  // ───────────── x ─────────────
+  // the boxes in the right column have no names of their own, so they are found by the
+  // "show more" link at their end, or by their title.
+  const BOXES = {
+    hideHappening: ['happening', 'a[href="/explore"], a[href^="/explore/"], [data-testid="trend"]',
+      /^(What[’']s happening|Trends for you|Trending now|Today[’']s News)$/i],
+    hideWhoToFollow: ['follow', 'a[href^="/i/connect_people"]', /^(Who to follow|You might like)$/i],
+  };
+  const holdsMore = (box) => box.querySelectorAll('h2').length > 1; // more than one box, while they load
+  function findBoxes([, links, title]) {
+    const titles = [...document.querySelectorAll('h1, h2, h3')].filter((el) => title.test(el.textContent.trim()));
+    const boxes = [];
+    for (const start of [...titles, ...document.querySelectorAll(links)]) {
+      if (start.closest('nav, header, article, [role="menu"], [role="tablist"], [role="dialog"]')) continue;
+      // up to the smallest part that has a title and more than that.
+      let box = start;
+      while (box && !(box.querySelector('h1, h2, h3') && box.querySelector('a[href], button'))) box = box.parentElement;
+      // the right column is narrow. anything wider is a page about the same thing.
+      const width = box?.getBoundingClientRect().width;
+      if (!box || holdsMore(box) || width > 450 || box.matches('body, main') || box.querySelector('article, nav, input')) continue;
+      boxes.push(box);
+    }
+    return boxes;
+  }
+
+  let homeOpened = false; // whether "following" was picked since coming to the home page
+  function openFollowing() {
+    if (location.pathname !== '/home') homeOpened = false;
+    if (homeOpened || location.pathname !== '/home') return;
+    const following = document.querySelector('[data-pinned-timeline="following"]') ||
+      document.querySelectorAll('[data-testid="primaryColumn"] [role="tablist"] a[href="/home"]')[1];
+    if (!following) return;
+    homeOpened = true; // only once, so "for you" can still be picked by hand
+    const chosen = following.closest('[aria-selected]') || following.querySelector('[aria-selected]');
+    if (chosen?.getAttribute('aria-selected') !== 'true') following.click();
+  }
+
+  function tidyX() {
+    for (const [name, box] of Object.entries(BOXES)) {
+      // a hidden box has no width, so keep the ones already found.
+      const known = [...document.querySelectorAll(`[data-cawfee-box="${box[0]}"]`)].filter((el) => !holdsMore(el));
+      mark('data-cawfee-box', settings[name] ? [...known, ...findBoxes(box)] : [], box[0]);
+    }
+    if (settings.homeFollowing) openFollowing();
+  }
+
+  // ───────────── reddit ─────────────
+  // pictures opened in a tab of their own land on a page of reddit's with the picture in it.
+  // background.js asks for the picture itself. this leaves that page if it opens anyway.
+  function leaveViewer() {
+    if (location.pathname !== '/media') return;
+    const target = new URLSearchParams(location.search).get('url');
+    let picture;
+    try {
+      picture = new URL(target);
+    } catch {
+      return;
+    }
+    if (picture.protocol !== 'https:' || !/(^|\.)redd\.it$/.test(picture.hostname)) return;
+    // if reddit sends us right back, stay, instead of going around in circles.
+    const last = JSON.parse(sessionStorage.getItem('cawfeeBooru:viewer') || '{}');
+    if (last.target === target && Date.now() - last.time < 10000) return;
+    sessionStorage.setItem('cawfeeBooru:viewer', JSON.stringify({ target, time: Date.now() }));
+    location.replace(picture.href);
+  }
+
+  // reddit builds parts of its page out of sealed boxes that css does not reach into, so
+  // those get the same styles one by one.
+  const SEALED = 'reddit-search-large, reddit-sidebar-nav, left-nav-top-section, reddit-recent-pages, reddit-header-large, shreddit-app';
+  function openSealed(parent) {
+    for (const el of parent.querySelectorAll(SEALED)) {
+      const inside = chrome.dom.openOrClosedShadowRoot(el);
+      if (!inside) continue;
+      if (!inside.adoptedStyleSheets.includes(sheet)) inside.adoptedStyleSheets = [...inside.adoptedStyleSheets, sheet];
+      openSealed(inside);
+    }
+  }
+  function tidyReddit() {
+    openSealed(document);
+    // the "ask" button in the search bar is switched on by the page itself.
+    for (const bar of document.querySelectorAll('reddit-search-large')) {
+      if (settings.hideAnswers && bar.hasAttribute('show-ask-button')) {
+        bar.dataset.cawfeeAsk = bar.getAttribute('show-ask-button');
+        bar.removeAttribute('show-ask-button');
+      } else if (!settings.hideAnswers && 'cawfeeAsk' in bar.dataset) {
+        bar.setAttribute('show-ask-button', bar.dataset.cawfeeAsk);
+        delete bar.dataset.cawfeeAsk;
+      }
+    }
+  }
+
+  // ───────────── patreon ─────────────
+  let lastLoad = 0;
+  function loadMore() {
+    if (!settings.autoLoadMore || Date.now() - lastLoad < 1500) return;
+    const button = [...document.querySelectorAll('button')].find((el) =>
+      /^(load|see|show) more( posts)?$/i.test(el.textContent.trim()) &&
+      !/^(see|show) more$/i.test(el.textContent.trim()) && // that one opens long texts
+      !el.disabled && el.getAttribute('aria-disabled') !== 'true' &&
+      !el.closest('[data-tag*="omment"], [data-tag="post-card"], [role="dialog"]'));
+    if (!button) return;
+    const { top, width } = button.getBoundingClientRect();
+    if (!width || top > window.innerHeight * 2) return; // hidden, or still far away
+    lastLoad = Date.now();
+    button.click();
+  }
+
+  // ───────────── pinterest ─────────────
+  // things for sale show their price below the picture.
+  const PRICE = /^(from |sale )?([A-Z]{1,3} ?)?[$€£¥₹₩zł]{1,2} ?\d[\d.,\s]*( ?[-–] ?\D{0,4}\d[\d.,\s]*)?$|^\d[\d.,\s]* ?(€|£|zł|kr|₽|USD|EUR|GBP|CAD|AUD)$/i;
+  function dimShopping() {
+    const pins = !settings.dimShopping ? [] : [...document.querySelectorAll('[data-grid-item]')].filter((pin) =>
+      pin.querySelector('[data-test-id*="product-price"], [data-test-id*="shopping"]') ||
+      [...pin.querySelectorAll('div, span')].some((el) => !el.children.length && PRICE.test(el.textContent.trim())));
+    mark('data-cawfee-dim', pins);
+  }
+
+  // ───────────── pixiv ─────────────
+  const madeByAi = new Map(); // work id -> true, false, or null while asking
+  let asking = false;
+  async function askPixiv(ids) {
+    asking = true;
+    for (const id of ids) madeByAi.set(id, null);
+    try {
+      const query = ids.map((id) => `illust_ids[]=${id}`).join('&');
+      const answer = await (await fetch(`/ajax/illust/recommend/illusts?${query}`)).json();
+      for (const work of answer.body?.illusts || []) madeByAi.set(String(work.id), work.aiType === 2);
+    } catch (error) {
+      console.warn('[cawfeeBooru]', error);
+    }
+    setTimeout(() => {
+      asking = false;
+      update();
+    }, 500);
+  }
+  function dimAi() {
+    const pictures = !settings.dimAi ? [] : [...document.querySelectorAll('a[href*="/artworks/"]')]
+      .filter((link) => link.querySelector('img'))
+      .map((link) => ({ link, id: /\/artworks\/(\d+)/.exec(link.href)?.[1] }))
+      // not the pages of the work that is open.
+      .filter(({ id }) => id && !location.pathname.endsWith(`/artworks/${id}`));
+    const unknown = [...new Set(pictures.map(({ id }) => id))].filter((id) => !madeByAi.has(id)).slice(0, 50);
+    if (unknown.length && !asking) askPixiv(unknown);
+    mark('data-cawfee-dim', pictures.filter(({ id }) => madeByAi.get(id)).map(({ link }) => link));
+  }
+
+  // ───────────── video volume ─────────────
+  // the volume set by hand on one video is used for the next ones too.
+  let volume = null;
+  const waiting = new Set(); // videos to unmute once the page has been clicked
+  const isPlayer = (video) =>
+    video.tagName === 'VIDEO' && !video.closest('a[href]') && (video.controls || video.clientWidth >= 300);
+  function setVolume(video) {
+    if (!volume || !settings.rememberVolume || !isPlayer(video)) return;
+    video.volume = volume.level;
+    // chrome stops a video that turns its sound on before the first click on the page.
+    if (volume.muted || navigator.userActivation.hasBeenActive) video.muted = volume.muted;
+    else if (video.muted) waiting.add(video);
+  }
+  async function watchVolume() {
+    volume = (await chrome.storage.local.get('volume')).volume || null;
+    const known = new WeakSet();
+    const start = ({ target }) => {
+      if (known.has(target) || target.tagName !== 'VIDEO') return;
+      known.add(target);
+      setVolume(target);
+    };
+    for (const type of ['loadedmetadata', 'play']) document.addEventListener(type, start, true);
+    for (const target of document.querySelectorAll('video')) if (target.readyState) start({ target });
+    for (const type of ['click', 'keydown']) {
+      document.addEventListener(type, () => {
+        for (const video of waiting) setVolume(video);
+        waiting.clear();
+      }, true);
+    }
+    let timer;
+    document.addEventListener('volumechange', ({ target }) => {
+      // only what a person did just now, not what the site does by itself.
+      if (!settings.rememberVolume || !navigator.userActivation.isActive || !isPlayer(target)) return;
+      if (volume?.level === target.volume && volume.muted === target.muted) return;
+      waiting.delete(target);
+      volume = { level: target.volume, muted: target.muted };
+      clearTimeout(timer);
+      timer = setTimeout(() => chrome.storage.local.set({ volume }), 300);
+    }, true);
+  }
+
+  // ───────────── start ─────────────
+  function update() {
+    if (siteName === 'twitter') tidyX();
+    if (siteName === 'reddit') tidyReddit();
+    if (siteName === 'patreon') loadMore();
+    if (siteName === 'pinterest') dimShopping();
+    if (siteName === 'pixiv') dimAi();
+  }
+  let updateTimer = 0;
+  const queueUpdate = () => {
+    updateTimer ||= setTimeout(() => {
+      updateTimer = 0;
+      update();
+    }, 100);
+  };
+
+  chrome.storage.onChanged.addListener((changes) => {
+    if (changes.volume) volume = changes.volume.newValue || null;
+    if (!changes.settings) return;
+    readChanges(changes.settings.newValue);
+    update();
+  });
+  readChanges((await chrome.storage.local.get('settings')).settings);
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  if (siteName === 'reddit' && settings.directImages) leaveViewer();
+  if (isBooru) watchVolume();
+  else {
+    update();
+    new MutationObserver(queueUpdate).observe(document, { childList: true, subtree: true });
+    document.addEventListener('scroll', queueUpdate, { capture: true, passive: true });
+    setInterval(update, 2000); // catches address changes and things that only change size
+  }
+})();

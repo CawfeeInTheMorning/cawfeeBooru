@@ -4,6 +4,42 @@ const DEFAULT_SETTINGS = {
   useFolders: false,
   folder: '{site}/{artist}',
   convertPixivAnimations: true,
+  // for boorus: a size for the picture on a post (site, screen, width or full), and helpers.
+  imageSize: 'site',
+  dimDownloaded: false,
+  rememberVolume: false,
+  arrowKeys: false, // only for some of them, see SITE_GROUPS
+  // everything from here to hideSuggested is for one site only.
+  // x: save its gifs as real gifs, start on "following", and parts of the page to hide.
+  realGifs: false,
+  hideGrok: false,
+  hidePremium: false,
+  hideCalls: false,
+  hideAds: false,
+  hideLogo: false,
+  hideHappening: false,
+  hideWhoToFollow: false,
+  homeFollowing: false,
+  // reddit: open pictures without reddit's page around them, and parts to hide.
+  directImages: false,
+  hideGames: false,
+  hideExplore: false,
+  hideNews: false,
+  hidePopular: false,
+  hideAnswers: false,
+  hideRedditPremium: false,
+  hideTrending: false,
+  hideRecentCommunities: false,
+  hideCustomFeeds: false,
+  hideRecentPosts: false,
+  // pixiv, pinterest, patreon and bluesky.
+  dimAi: false,
+  dimShopping: false,
+  hidePatreonSidebar: false,
+  autoLoadMore: false,
+  hideSuggested: false,
+  // off hides the download button. the menu only offers this for single sites.
+  enabled: true,
   // where the button sits (pixels right and down from its usual spot) and its size (percent).
   x: 0,
   y: 0,
@@ -22,6 +58,7 @@ const SITE_LIST = {
   danbooru: ['danbooru', 'danbooru.donmai.us'],
   derpibooru: ['derpibooru', 'derpibooru.org'],
   'e-shuushuu': ['e-shuushuu', 'e-shuushuu.net'],
+  e461: ['e461', 'e461.net'],
   e621: ['e621', 'e621.net'],
   e6ai: ['e6ai', 'e6ai.net'],
   e926: ['e926', 'e926.net'],
@@ -48,6 +85,17 @@ const SITE_LIST = {
   wallhaven: ['wallhaven', 'wallhaven.cc'],
   'yande.re': ['yande.re', 'yande.re'],
   zerochan: ['zerochan', 'www.zerochan.net'],
+};
+
+// sites that share some of their settings.
+const SITE_GROUPS = {
+  boorus: [
+    'aibooru', 'blep', 'danbooru', 'derpibooru', 'e-shuushuu', 'e621', 'e6ai', 'e926', 'furbooru',
+    'gelbooru', 'konachan', 'paheal', 'rule34us', 'rule34', 'rule34vault', 'safebooru', 'sakugabooru',
+    'sankaku', 'yande.re', 'zerochan',
+  ],
+  // boorus that have no arrow keys of their own.
+  arrows: ['gelbooru', 'rule34', 'safebooru', 'zerochan'],
 };
 
 // the saved settings, complete and in today's form.

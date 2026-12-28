@@ -26,12 +26,21 @@ const siteRows = [['', ['all sites']], ...Object.entries(SITE_LIST)].map(([name,
 const sliders = ['x', 'y', 'scale'].map((name) => ({
   name, number: $(name), range: document.querySelector(`[data-for=${name}]`),
 }));
-const fields = ['filename', 'useFolders', 'folder', 'convertPixivAnimations'].map($);
+const fields = [
+  'filename', 'useFolders', 'folder', 'convertPixivAnimations', 'enabled',
+  'imageSize', 'dimDownloaded', 'rememberVolume', 'arrowKeys',
+  'realGifs', 'hideGrok', 'hidePremium', 'hideCalls', 'hideAds', 'hideLogo',
+  'hideHappening', 'hideWhoToFollow', 'homeFollowing',
+  'directImages', 'hideGames', 'hideExplore', 'hideNews', 'hidePopular', 'hideAnswers',
+  'hideRedditPremium', 'hideTrending', 'hideRecentCommunities', 'hideCustomFeeds', 'hideRecentPosts',
+  'dimAi', 'dimShopping', 'hidePatreonSidebar', 'autoLoadMore', 'hideSuggested',
+].map($);
 const prop = (field) => (field.type === 'checkbox' ? 'checked' : 'value');
 const resets = [...document.querySelectorAll('[data-reset]')];
 
 // ───────────── dither ─────────────
 const BLUE = '#3d9bff';
+const RED = '#ff4d4d'; // for sites that are switched off
 const PIXEL = 2; // size of one dither pixel
 
 // an image of `columns` by `rows` pixels, colored wherever `isOn(x, y)`.
@@ -75,37 +84,51 @@ siteRows.forEach(({ radio }, i) => {
   const edge = EDGES[i % EDGES.length];
   const isOn = (x, y) => (16 + edge(y) - x - 0.5) / 16 > pattern(x, y);
   radio.parentElement.style.setProperty('--dither', pixels(24, 16, BLUE, isOn));
+  radio.parentElement.style.setProperty('--dither-off', pixels(24, 16, RED, isOn));
 });
 
 // like the loading bar: the pixels stay in place and light up one by one as the front passes.
-function fillSlider(range) {
+function fillSlider(range, color) {
   const scatter = 16; // columns from solid to nothing
   const columns = Math.ceil(range.clientWidth / PIXEL);
   const front = ((range.value - range.min) / (range.max - range.min)) * (columns + scatter);
-  range.style.setProperty('--bar', pixels(columns, 8, BLUE, (x, y) => (front - x) / scatter > bayer(x, y)));
+  range.style.setProperty('--bar', pixels(columns, 8, color, (x, y) => (front - x) / scatter > bayer(x, y)));
 }
 
 // ───────────── showing ─────────────
+// only counts what "all sites" has too, so not the switch or what is there for one site only.
+const shared = resets.flatMap((button) => button.dataset.reset.split(' '));
+const hasOwnValues = (name) => shared.some((key) => key in (settings.sites[name] || {}));
+
 // `typingIn` is left alone, so its text does not change under the cursor.
 function show(typingIn) {
   const { sites } = settings;
   const values = settingsFor(settings, site);
   for (const { name, number, range } of sliders) {
     range.value = values[name];
-    fillSlider(range);
+    fillSlider(range, values.enabled ? BLUE : RED);
     if (number !== typingIn) number.value = values[name];
   }
   for (const field of fields) {
     if (field !== typingIn) field[prop(field)] = values[field.id];
   }
+  document.body.classList.toggle('siteOff', !values.enabled);
   $('folder').disabled = !values.useFolders;
-  $('pixiv').hidden = site !== 'pixiv';
+  for (const part of document.querySelectorAll('[data-site]')) part.hidden = part.dataset.site !== site;
+  // "all sites" shows what a whole group shares too.
+  for (const part of document.querySelectorAll('[data-group]')) {
+    part.hidden = Boolean(site) && !SITE_GROUPS[part.dataset.group].includes(site);
+  }
+  $('boorusTitle').textContent = site ? 'Quality of Life' : 'Quality of Life (boorus)';
   $('open').hidden = !site; // "all sites" has no page to go to
+  $('enabled').hidden = !site;
+  $('enabled').title = values.enabled ? 'Download button is on' : 'Download button is off';
   $('nameField').hidden = site === 'twitter';
   $('ownNames').hidden = site !== 'twitter';
 
   for (const { name, title, radio, text } of siteRows) {
-    text.textContent = title + (sites[name] ? ' •' : '');
+    text.textContent = title + (hasOwnValues(name) ? ' •' : '');
+    text.classList.toggle('off', sites[name]?.enabled === false);
     radio.checked = name === site;
     if (name !== site) continue;
     $('siteTitle').textContent = title;
@@ -123,7 +146,7 @@ function show(typingIn) {
       ? !differs(sites[site])
       : !Object.values(sites).some(differs) && names.every((name) => settings[name] === DEFAULT_SETTINGS[name]);
   }
-  const changed = Object.keys(sites).length;
+  const changed = Object.keys(sites).filter(hasOwnValues).length;
   $('note').textContent = !site && changed
     ? `${changed === 1 ? '1 site has its' : `${changed} sites have their`} own values (•). A change here replaces that value on every site.`
     : '';

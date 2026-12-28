@@ -32,7 +32,7 @@
   // ───────────── site rules ─────────────
   // each family has:
   //   link      finds the post id in a url (used for thumbnails and for the current page)
-  //   get(id)   returns { files: [{ url, ext?, preview? }], artist, character, title, md5 }
+  //   get(id)   returns { files: [{ url, ext?, preview?, gif? }], artist, character, title, md5 }
 
   const gelbooruStyle = {
     link: /[?&]page=post&(?:.*&)?s=view&(?:.*&)?id=(\d+)/,
@@ -114,6 +114,24 @@
         artist,
         character,
         md5: post.files?.meta?.md5,
+      };
+    },
+  };
+
+  const e461 = {
+    link: /\/posts\/(\d+)(?=$|[?#])/, // not the arrows, which go to /posts/1/show_next
+    async get(id) {
+      const doc = await getDoc(`/posts/${id}`);
+      const original = doc.querySelector('a[href*="/blobs/"][title="Download original"]') ||
+        doc.querySelector('.post-actionbar a[href*="/active_storage/blobs/"]');
+      const tags = (group) => {
+        const label = [...doc.querySelectorAll('.sidebar-label')].find((el) => el.textContent.trim() === group);
+        return label ? texts(label.parentElement, '.tag-row .name') : [];
+      };
+      return {
+        files: [{ url: original?.href, ext: extFromUrl(original?.href || '') }],
+        artist: tags('Photographer'),
+        character: tags('Persona'),
       };
     },
   };
@@ -295,7 +313,7 @@
         const [best] = item.video_info.variants
           .filter((v) => v.content_type === 'video/mp4' && v.url.startsWith('https://video.twimg.com/'))
           .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
-        return { url: best?.url, ext: 'mp4', preview, name };
+        return { url: best?.url, ext: 'mp4', gif: item.type === 'animated_gif', preview, name };
       });
       return { files, artist: [post.artist] };
     },
@@ -880,6 +898,7 @@ const hentaienvy = {
     'konachan.com': ['konachan', moebooru],
     'konachan.net': ['konachan', moebooru],
     'www.sakugabooru.com': ['sakugabooru', moebooru],
+    'e461.net': ['e461', e461],
     'e621.net': ['e621', e621],
     'e926.net': ['e926', e621],
     'e6ai.net': ['e6ai', e621],
@@ -984,6 +1003,7 @@ const hentaienvy = {
       if (newValue) downloaded.add(id);
       else downloaded.delete(id);
     }
+    if (settings.dimDownloaded) queueScan();
     refreshButtons();
   });
 
@@ -1072,7 +1092,7 @@ const hentaienvy = {
     const folder = settings.useFolders
       ? settings.folder.split('/').map((part) => fillTemplate(part, id, post)).filter(Boolean)
       : [];
-    for (const [i, { url, ext, animation, open, number, name: ownName }] of files.entries()) {
+    for (const [i, { url, ext, animation, gif, open, number, name: ownName }] of files.entries()) {
       const count = files.length > 1 ? `${i + 1}/${files.length} ` : '';
       setStatus(id, `${count}0%`);
       const bar = smoothProgress((percent) => setStatus(id, count + percent));
@@ -1083,6 +1103,7 @@ const hentaienvy = {
             ext: ext || extFromUrl(url),
             open,
             animation: settings.convertPixivAnimations ? animation : undefined,
+            gif: settings.realGifs && gif,
             path: [...folder, ownName || (total > 1 ? `${name}_p${number}` : name)].join('/'),
           },
           ({ progress, converting, warning }) => {
@@ -1209,7 +1230,7 @@ const hentaienvy = {
   readButtonSettings();
   function adjustButtons() {
     readButtonSettings();
-    place();
+    scan(); // adds or removes the buttons if the site was switched on or off
   }
 
   // popups on some sites close when they notice a press outside them.
@@ -1601,6 +1622,8 @@ const hentaienvy = {
   const thumbs = new Map(); // thumbnail element -> { link, button }
   let mainMedia = null;
   let mainRadius = 0;
+  let sized = null; // the picture that has the chosen size
+  const originals = new Map(); // post id -> address of its original picture, or null
 
   function refreshButtons() {
     paint(pageButton, 'Download', 'Downloaded');
@@ -1611,7 +1634,7 @@ const hentaienvy = {
     '#gelcomVideoContainer', '#gelcomVideoPlayer', '#image', '#main_image', '#wallpaper',
     '[data-test-id="pin-closeup-image"] :is(img, video)',
     '#image-container :is(img, video)', 'section.image-container :is(img, video)',
-    '.content_push > :is(video, img[width])',
+    '.content_push > :is(video, img[width])', '.post-show-image',
     '#img_filter :is(img[src*="pic.nijie.net"], video)', '#view_img',
     '.post__files :is(img, video)', '.post__thumbnail :is(img, video)', '.scrape-files :is(img, video)',
   ].join(',');
@@ -1623,8 +1646,13 @@ const hentaienvy = {
       const { width, height } = el.getBoundingClientRect();
       return width >= 60 && height >= 60 ? width * height : 0;
     };
-    const known = [...document.querySelectorAll(MAIN_MEDIA)].find(area);
-    if (known) return known;
+    // e461 has the posts before and after waiting beside the screen on small windows.
+    const known = [...document.querySelectorAll(MAIN_MEDIA)].filter(area);
+    const onScreen = (el) => {
+      const { left, right } = el.getBoundingClientRect();
+      return right > 0 && left < window.innerWidth;
+    };
+    if (known.length) return known.find(onScreen) || known[0];
     const big = [...document.querySelectorAll('img, video, canvas')].filter((el) => {
       const link = el.closest('a[href]');
       const linkedId = link && postIdFrom(link.href);
@@ -1691,16 +1719,125 @@ const hentaienvy = {
     return Math.max(gap, Math.ceil(radius - own - (radius - gap - own) / Math.SQRT2));
   }
 
+  const isBooru = SITE_GROUPS.boorus.includes(siteName);
+
+  // gives the post's own picture the size from the settings. extras.js has the styles.
+  function sizeMain(pageId) {
+    const size = isBooru && pageId && settings.imageSize;
+    const picture = size && size !== 'site' ? findMainMedia(pageId) : null;
+    if (sized && sized !== picture) delete sized.dataset.cawfeeSize;
+    sized = picture;
+    if (picture?.tagName !== 'IMG') return; // video players have their own ideas about size
+    if (picture.dataset.cawfeeSize !== size) picture.dataset.cawfeeSize = size;
+    if (size === 'full') showOriginal(pageId, picture);
+  }
+
+  // swaps the smaller copy that many boorus show for the original.
+  async function showOriginal(id, picture) {
+    if (!originals.has(id)) {
+      originals.set(id, null); // only ask once
+      try {
+        const [file] = (await site.get(id)).files;
+        const isPicture = /^(jpe?g|png|gif|webp|avif)$/.test(file?.ext || extFromUrl(file?.url || ''));
+        if (isPicture) originals.set(id, new URL(file.url, location.href).href);
+      } catch (error) {
+        console.warn('[cawfeeBooru]', error);
+      }
+    }
+    const url = originals.get(id);
+    if (!url || sized !== picture || postIdFrom(location.href) !== id || picture.src === url) return;
+    if (picture.dataset.cawfeeOriginal === url) return; // tried before, and the site put its own back
+    picture.dataset.cawfeeOriginal = url;
+    // load it first, so the picture does not go blank meanwhile, or for good if this fails.
+    const ready = Object.assign(new Image(), { src: url });
+    try {
+      await ready.decode();
+    } catch {
+      return;
+    }
+    if (sized !== picture || settings.imageSize !== 'full') return;
+    if (picture.parentElement.tagName === 'PICTURE') {
+      for (const source of picture.parentElement.querySelectorAll('source')) source.remove();
+    }
+    picture.removeAttribute('srcset');
+    picture.src = url;
+  }
+
+  function dimDownloaded(images) {
+    const wanted = new Set(
+      isBooru && settings.dimDownloaded ? images.filter(({ id }) => downloaded.has(id)).map(({ image }) => image) : []
+    );
+    if (!isBooru) return; // others have their own reasons to dim, see extras.js
+    for (const el of document.querySelectorAll('[data-cawfee-dim]')) if (!wanted.has(el)) delete el.dataset.cawfeeDim;
+    for (const el of wanted) el.dataset.cawfeeDim ??= '';
+  }
+
+  // ───────────── arrow keys ─────────────
+  // on a list, the arrows turn the page. on a post, they go through the list it was opened from.
+  const LIST = 'cawfeeBooru:list'; // remembered for this tab only
+  function pageLinks() {
+    const current = document.querySelector('#paginator b, .pagination b');
+    const beside = (side) => (current?.[side]?.matches('a[href]') ? current[side] : null);
+    const pages = '#paginator, .pagination';
+    return {
+      next: document.querySelector(`:is(${pages}) a[href]:is([rel="next"], [alt="next"])`) || beside('nextElementSibling'),
+      previous: document.querySelector(`:is(${pages}) a[href]:is([rel="prev"], [alt="back"])`) || beside('previousElementSibling'),
+    };
+  }
+  function rememberList(images) {
+    const { next, previous } = pageLinks();
+    const posts = [...new Map(images.map(({ id, link }) => [id, link.href]))];
+    if (posts.length) {
+      sessionStorage.setItem(LIST, JSON.stringify({ posts, next: next?.href, previous: previous?.href }));
+    }
+  }
+  function goTo(way) {
+    const pageId = postIdFrom(location.href);
+    if (!pageId) {
+      pageLinks()[way]?.click();
+      return;
+    }
+    const list = JSON.parse(sessionStorage.getItem(LIST) || '{"posts":[]}');
+    const at = list.posts.findIndex(([id]) => id === pageId);
+    const post = list.posts[at + (way === 'next' ? 1 : -1)];
+    if (at >= 0 && (post || list[way])) {
+      location.href = post ? post[1] : list[way];
+      return;
+    }
+    // not opened from a list: use the site's own links, if it has them.
+    const own = document.querySelector(`a[rel="${way === 'next' ? 'next' : 'prev'}"][href]`) ||
+      [...document.querySelectorAll('a[href]')].find((a) => a.textContent.trim().toLowerCase() === way);
+    own?.click();
+  }
+  document.addEventListener('keydown', (event) => {
+    const way = { ArrowRight: 'next', ArrowLeft: 'previous' }[event.key];
+    if (!way || !settings.arrowKeys || !SITE_GROUPS.arrows.includes(siteName)) return;
+    if (event.repeat || event.defaultPrevented || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
+    // not while typing, or moving through a video.
+    const target = event.composedPath()[0];
+    if (target.isContentEditable || target.closest?.('input, textarea, select, video, audio, [role="slider"]')) return;
+    // these two do it themselves on posts opened from a search, even past the end of the list.
+    if (['gelbooru', 'safebooru'].includes(siteName) && postIdFrom(location.href) && /[?&]tags=./.test(location.search)) return;
+    event.preventDefault();
+    goTo(way);
+  });
+
   // look for new or removed images.
   function scan() {
     if (!host.isConnected) document.documentElement.append(host);
-    const pageId = site.find ? null : postIdFrom(location.href);
+    const { enabled } = settings; // switched off means no buttons at all
+    const openId = site.find ? null : postIdFrom(location.href);
+    sizeMain(openId);
+    const pageId = enabled ? openId : null;
     pageButton.dataset.post = pageId || '';
     mainMedia = pageId ? findMainMedia(pageId) : null;
     mainRadius = mainMedia ? cornerRadius(mainMedia, 'right') : 0;
 
     const found = new Set();
-    for (const { id, image, link } of site.find ? site.find() : linkedImages(pageId)) {
+    const images = site.find ? (enabled ? site.find() : []) : linkedImages(openId);
+    dimDownloaded(images);
+    if (settings.arrowKeys && !openId && SITE_GROUPS.arrows.includes(siteName)) rememberList(images);
+    for (const { id, image, link } of enabled ? images : []) {
       found.add(image);
       let thumb = thumbs.get(image);
       if (!thumb) {

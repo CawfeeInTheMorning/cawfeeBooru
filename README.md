@@ -12,7 +12,8 @@ i made it for myself because the script i was using broke. now it does a lot mor
 - always goes for the original file, not the shrunken preview
 - shows a dithered loading bar while it downloads, then turns green on stuff you already have
 - opens a small menu on posts with more than one image, so you can save them all or just pick one
-- turns pixiv animations into `.webm` videos
+- turns pixiv animations into `.webm` videos, and x gifs back into real `.gif` files if you want
+- has quality of life switches for some sites, all off until you want them (list below)
 - lets you change file names, sort into folders, and move or resize the button, for every site at once or one at a time
 
 ## supported sites
@@ -20,6 +21,8 @@ i made it for myself because the script i was using broke. now it does a lot mor
 **boorus:** danbooru, gelbooru, safebooru, rule34.xxx, rule34.us, rule34vault, rule34 paheal, yande.re, konachan, sakugabooru, sankaku, e621, e926, e6ai, blep.art, zerochan, derpibooru, furbooru, e-shuushuu, aibooru
 
 **art sites:** pixiv, nijie, artstation, behance, wallhaven
+
+**photo galleries:** e461
 
 **social:** x (twitter), bluesky, reddit, pinterest
 
@@ -29,13 +32,25 @@ i made it for myself because the script i was using broke. now it does a lot mor
 
 the subscription sites only work with what your own account can already open. locked posts and copy-protected videos get skipped, so you'll need to actually be subscribed. please don't repost what you save, support the people making it!
 
+## quality of life switches
+
+find these in the settings after picking the site.
+
+- **boorus:** pick a size for the picture on a post (fit to screen, fit to width, or the full size original), dim posts you already downloaded, and remember the video volume. gelbooru, rule34.xxx, safebooru and zerochan also get arrow keys for previous and next
+- **x:** hide the grok, premium, calls and ads tabs, the logo, "what's happening" and "who to follow", and open home on "following"
+- **reddit:** open images directly instead of in reddit's viewer page, and hide games, explore, news, popular, ask / answers, premium, trending searches, recent communities, custom feeds and recent posts
+- **pixiv:** dim works marked as ai-generated
+- **pinterest:** dim shopping pins
+- **patreon:** load more posts while you scroll, and hide the sidebar
+- **bluesky:** hide the "suggested for you" boxes
+
 ## how to install
 
 1. download this repo (code button in the top right, then **download zip**) and unzip it somewhere
 2. go to `chrome://extensions` and turn on **developer mode** in the top right
 3. click **load unpacked** and pick the folder
 
-that's it! click the coffee cup in your toolbar to open the settings.
+that's it! click the coffee cup in your toolbar to open the settings. every site has its own light switch in there, in case you don't want the button on it.
 
 **to update:** replace the files, hit the reload arrow on the extension's card, then refresh any tabs you had open.
 
@@ -51,11 +66,12 @@ that's it! click the coffee cup in your toolbar to open the settings.
 |---|---|
 | `content.js` | the site rules and the buttons |
 | `page-media.js` | remembers the photo and video links on x, onlyfans and fansly |
-| `worker.js` | downloads the files and converts pixiv animations |
+| `worker.js`, `gif.js` | downloads the files and converts pixiv animations and x gifs |
+| `extras.js` | the quality of life switches: hides, dims and tidies parts of the sites |
 | `background.js` | saves everything to your downloads folder |
 | `settings.html`, `settings.js`, `defaults.js` | the settings menu |
 
-want to add a site that runs on the same software as one of these? add it to `SITES` in `content.js`, `SITE_LIST` in `defaults.js`, `REFERERS` in `background.js`, and both site lists in `manifest.json`.
+want to add a site that runs on the same software as one of these? add it to `SITES` in `content.js`, `SITE_LIST` in `defaults.js`, `REFERERS` in `background.js`, and all three site lists in `manifest.json` (both long ones under `content_scripts`, and `host_permissions`).
 
 nothing you do gets sent to me or anyone else, it only talks to the sites you're downloading from.
 
@@ -64,6 +80,7 @@ nothing you do gets sent to me or anyone else, it only talks to the sites you're
 - the first site rules came from [pixiv downloader](https://greasyfork.org/scripts/432150) by ruaruarua (mit)
 - [jszip](https://github.com/Stuk/jszip) 3.9.1 (mit)
 - [webm-muxer](https://github.com/Vanilagy/webm-muxer) 5.0.3 (mit)
+- [gifenc](https://github.com/mattdesl/gifenc) 1.0.3 (mit)
 
 ## license
 
