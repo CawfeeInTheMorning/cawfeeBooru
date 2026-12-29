@@ -1169,7 +1169,14 @@ const hentaienvy = {
     @keyframes bounce { 50% { transform: translateY(-64px); } }
     @media (prefers-reduced-motion: reduce) { button:hover .arrow { animation: none; } }
     button[hidden] { display: none; }
-    #page { min-width: 112px; height: 40px; padding: 0 16px; }
+    #page { width: max-content; min-width: 112px; height: 40px; padding: 0 16px; }
+    .words { display: inline-grid; grid-template-columns: 1fr; margin-left: 6px; }
+    .words > span { min-width: 0; overflow-x: clip; }
+    /* on a finished post only the check shows. the word slides out while pointed at. */
+    #page.done:not(.busy) { min-width: 40px; padding: 0 13px; }
+    #page.done .words { transition: grid-template-columns .25s cubic-bezier(.4, 0, .2, 1), margin-left .25s cubic-bezier(.4, 0, .2, 1); }
+    #page.done:not(:hover, :focus-visible) > .text .words { grid-template-columns: 0fr; margin-left: 0; }
+    @media (prefers-reduced-motion: reduce) { #page.done .words { transition: none; } }
     .thumb { min-width: 30px; height: 30px; padding: 0 7px; }
     /* grows from the corner of the image. --scale comes from the settings. */
     .thumb { transform: scale(var(--scale)); transform-origin: 0 0; }
@@ -1206,12 +1213,12 @@ const hentaienvy = {
     .menu .grid button:hover, .menu .grid button:focus-visible { outline: 2px solid #111; }
     .menu .grid button:hover img { opacity: .75; }
     .menu img { display: block; width: 100%; height: 100%; object-fit: cover; }
-    .menu span {
+    .menu .grid button > span {
       position: absolute; right: 3px; bottom: 3px; padding: 2px 5px;
       background: #3d9bff; font-size: 11px;
     }
-    .menu span .icon { width: 9px; height: 9px; vertical-align: 0; }
-    .menu .saved span { background: #2fd75f; }
+    .menu .grid button > span .icon { width: 9px; height: 9px; vertical-align: 0; }
+    .menu .grid .saved > span { background: #2fd75f; }
     #toast {
       position: fixed; z-index: 2147483647; right: 20px; bottom: 20px; width: max-content; max-width: 340px;
       padding: 12px 16px; background: #8f1f1f; color: #fff;
@@ -1252,14 +1259,21 @@ const hentaienvy = {
     svg.setAttribute('class', 'icon');
     svg.setAttribute('viewBox', viewBox);
     svg.setAttribute('aria-hidden', 'true');
-    if (words) svg.style.marginRight = '6px';
     for (const shape of shapes) {
       const path = make('path');
       path.setAttribute('d', shape);
       svg.append(path);
     }
     if (icon === 'download') svg.firstChild.setAttribute('class', 'arrow');
-    el.replaceChildren(svg, words);
+    el.replaceChildren(svg);
+    if (!words) return;
+    // two layers, so the words can be folded away, see #page.done in the styles.
+    const outer = document.createElement('span');
+    const inner = document.createElement('span');
+    outer.className = 'words';
+    inner.textContent = words;
+    outer.append(inner);
+    el.append(outer);
   }
 
   function makeButton() {
@@ -1304,12 +1318,23 @@ const hentaienvy = {
   let menu = null; // { element, content, label, all, button, id, width, height, up }
   const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+  // copies a button's label, with its words folded just as far as they are right now.
+  function copyLabel(text) {
+    const copy = text.cloneNode(true);
+    const words = text.querySelector('.words');
+    if (words) {
+      const { gridTemplateColumns, marginLeft } = getComputedStyle(words);
+      Object.assign(copy.querySelector('.words').style, { gridTemplateColumns, marginLeft, transition: 'none' });
+    }
+    return copy;
+  }
+
   // what a button looks like right now.
   function lookOf(button) {
     const { width, height } = button.getBoundingClientRect();
     const text = button.lastChild.getBoundingClientRect();
     return {
-      label: [...button.lastChild.childNodes].map((node) => node.cloneNode(true)),
+      label: [...copyLabel(button.lastChild).childNodes],
       width,
       height,
       color: getComputedStyle(button).backgroundColor,
@@ -1541,7 +1566,7 @@ const hentaienvy = {
     const [bar] = button.children;
     const text = button.lastChild;
     const spot = text.getBoundingClientRect();
-    const ghostText = text.cloneNode(true);
+    const ghostText = copyLabel(text);
     ghostText.style.left = `${(spot.left - box.left) / scale}px`;
     ghostText.style.top = `${(spot.top - box.top) / scale}px`;
     ghostText.style.lineHeight = `${spot.height / scale}px`; // same height as inside the button
