@@ -2,9 +2,9 @@
 
 # stipple
 
-a little chrome extension that puts a download button on images, so you can grab the original quality with one click.
+a little chrome extension i put together that puts a download button on images
 
-i made it for myself because the script i was using broke. now it does a lot more than that one did!
+i made it for myself because the script i was using broke, lmao
 
 ## what it does
 
