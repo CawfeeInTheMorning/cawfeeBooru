@@ -2,64 +2,66 @@
 
 last updated: december 29, 2026
 
-the short version: stipple doesn't collect anything. there's no account, no tracking, no ads and no server of mine. i can't see what you download, or even that you use it.
+i don't collect anything. there's no account, no tracking, no ads, and i don't even have a server to send stuff to. i have no idea what you download, and honestly i'd like to keep it that way lol
 
-## what stays on your computer
+that's pretty much it, but here's everything stipple does if you're curious.
 
-stipple saves these in chrome's own storage for extensions:
+## what it saves
 
-- **your settings**, like file names, folders, button position and switches
-- **which posts you already downloaded**, as the site's name and the post's id. this is what turns the button green
-- **your video volume**, only if you turn on "remember video volume"
+all of this stays on your computer, in chrome's storage for extensions:
 
-chrome doesn't sync any of this to your other devices, and stipple doesn't encrypt it, so someone who can use your computer could find it.
+- **your settings**
+- **which posts you've downloaded**, just the site and the post's id, so the button knows when to turn green
+- **your video volume**, but only if you turn on "remember video volume"
 
-two small things last only as long as the tab: the list of posts you came from (if you use the arrow keys switch) and the last reddit image you opened (if you use "open images directly").
+it isn't encrypted and it doesn't sync anywhere, so the only person who could dig it up is someone using your computer.
 
-the files you save go to your downloads folder. chrome also keeps its own download history, like with any other download.
+if you use the arrow keys or "open images directly" switches, your tab also remembers the list you came from or the last reddit image you opened. that's gone once you close the tab.
+
+your downloads go in your downloads folder like normal, and they show up in chrome's download history too.
 
 ## what it can see
 
-stipple only runs on the sites listed in [the readme](README.md#supported-sites), plus a few others listed in [the manifest](manifest.json). on those sites it reads the page to find images, videos and post details like the artist's name.
+stipple only runs on [the sites it supports](README.md#supported-sites), plus a few extra listed in [the manifest](manifest.json). it looks through the page for images, videos and stuff like the artist's name, so it knows what to download and what to call it.
 
-on x, onlyfans and fansly, it also reads the data the site sends to your own browser, because that's where the file links are. on onlyfans and fansly that can include messages with photos or videos in them. it only remembers what it needs to find a file, like links, ids, sizes and usernames, and forgets it when you close or reload the page.
+x, onlyfans and fansly are a bit different. the file links aren't on the page itself, so stipple reads the data those sites send to your browser. on onlyfans and fansly, that can include messages that have photos or videos in them. i know that sounds sketchy, but it only holds onto what it needs to find the files (links, ids, sizes and usernames), and it forgets all of it when you close or reload the page.
 
-when you open the settings, it checks which site your current tab is on, so it can show that site first. that isn't saved.
+opening the settings also checks which site you're on, so it can jump to that one. it doesn't save that.
 
-## what it sends, and to who
+## who it talks to
 
-stipple talks to the site you're on and the servers that site uses, mostly to look up a post and download its files. a few things to know:
+just the site you're on and the servers that site uses, to look up posts and grab the files. some things worth knowing:
 
-- **your login:** requests can include your cookies for that site, the same as when you browse it. on sankaku, it also uses the site's login token, and only sends it to sankaku's own server. stipple never saves your logins or sees your passwords
-- **where requests come from:** some file servers only answer their own site, so stipple's downloads tell them the request came from that site
-- **bluesky:** it asks bluesky's public server about the post. to get the original file, it also looks up where the artist's account is hosted, usually in a public address book called `plc.directory`, then downloads from that host
-- **without a click:** three switches make requests by themselves. "full size original" loads the original when you open a post, "dim ai works" asks pixiv about the works on your page, and "load more posts while scrolling" presses patreon's own load more button
+- **it uses your login.** if you're logged in, downloads use your cookies for that site, same as when you're browsing. sankaku also needs its login token, which only goes to sankaku. stipple never saves your logins, and it never sees your passwords
+- **it says it came from the site.** some file servers ignore you otherwise, so downloads get labeled as coming from the site itself
+- **bluesky does a lil extra.** it asks bluesky about the post, looks up where the artist's account lives (usually in a public address book called `plc.directory`), then gets the original from there
+- **there are three switches that do things without a click.** "full size original" loads the original when you open a post, "dim ai works" asks pixiv about the works on your page, and "load more posts while scrolling" presses patreon's load more button for you. they're all off unless you turn them on
 
-those sites have their own privacy policies, and they can see these requests like any other visit.
+the sites can see these requests like any other visit, and what they do with that is up to their own privacy policies.
 
-## what it never does
+## what it'll never do
 
 - send your data to me, advertisers or anyone else
 - sell or share anything
 - load or run code from the internet
 
-## what the permissions are for
+## why it needs those permissions
 
-| permission | why |
+| permission | what it's for |
 |---|---|
-| `downloads` | saves the files |
-| `storage` | remembers the things listed above |
-| `activeTab` | checks which site you're on when you open the settings |
-| `offscreen` | a hidden page that downloads files and converts animations and gifs |
-| `declarativeNetRequestWithHostAccess` | sets the "came from this site" part of downloads, and opens reddit images directly |
-| access to the listed sites | shows the buttons and gets the files |
+| `downloads` | saving your files, kind of the whole point |
+| `storage` | remembering the stuff up above |
+| `activeTab` | seeing which site you're on when you open the settings |
+| `offscreen` | a hidden page that does the downloading and converts animations and gifs |
+| `declarativeNetRequestWithHostAccess` | labeling downloads as coming from the site, and opening reddit images directly |
+| access to the sites | showing the buttons and getting the files |
 
-## deleting your data
+## getting rid of it all
 
-removing stipple from `chrome://extensions` deletes everything it saved. your downloaded files stay where they are.
+remove stipple from `chrome://extensions` and everything it saved goes with it. the files you downloaded stay put.
 
-## changes and questions
+## if something changes
 
-if this policy changes, the new version goes here with a new date, and you can see every older version in the file's history on github.
+i'll update this page and the date at the top. github keeps all the old versions, so you can always see what changed.
 
-questions? [open an issue](https://github.com/CawfeeInTheMorning/stipple/issues). issues are public, so leave out anything private.
+got a question? [open an issue](https://github.com/CawfeeInTheMorning/stipple/issues)! they're public though, so don't put anything private in there.
