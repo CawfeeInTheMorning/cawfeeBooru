@@ -46,13 +46,13 @@ find these in the settings after picking the site.
 
 ## how to install
 
-1. download this repo (code button in the top right, then **download zip**) and unzip it somewhere
+1. grab `stipple.zip` from the [latest release](https://github.com/CawfeeInTheMorning/stipple/releases/latest) and unzip it somewhere you'll keep it, since chrome runs it from that folder
 2. go to `chrome://extensions` and turn on **developer mode** in the top right
-3. click **load unpacked** and pick the folder
+3. click **load unpacked** and pick the `stipple` folder
 
 that's it! click the pixel arrow in your toolbar to open the settings. every site has its own light switch in there, in case you don't want the button on it.
 
-**to update:** replace the files, hit the reload arrow on the extension's card, then refresh any tabs you had open.
+**to update:** download the new zip, replace the files in that same folder (your settings stay), hit the reload arrow on the extension's card, then refresh any tabs you had open.
 
 ## if something's not working
 

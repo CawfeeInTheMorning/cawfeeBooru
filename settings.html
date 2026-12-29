@@ -19,11 +19,11 @@
   header { display: flex; align-items: center; gap: 8px; padding: 12px; }
   header img { width: 26px; height: 26px; }
   h1 { margin: 0; font-size: 15px; line-height: 1; }
-  #sites { flex: 1; min-height: 0; overflow-y: scroll; }
-  #sites::-webkit-scrollbar { width: 8px; }
-  #sites::-webkit-scrollbar-track { background: #1c1c1e; }
-  #sites::-webkit-scrollbar-thumb { border-radius: 0; background: var(--blue); }
-  #sites::-webkit-scrollbar-thumb:hover { background: #1f87f5; }
+  #side { flex: 1; min-height: 0; overflow-y: scroll; }
+  #side::-webkit-scrollbar { width: 8px; }
+  #side::-webkit-scrollbar-track { background: #1c1c1e; }
+  #side::-webkit-scrollbar-thumb { border-radius: 0; background: var(--blue); }
+  #side::-webkit-scrollbar-thumb:hover { background: #1f87f5; }
   #sites label { position: relative; display: block; padding: 0 12px; color: #b8b8bc; font-size: 13px; line-height: 32px; cursor: pointer; }
   #sites label:hover { background: #1c1c1e; color: #fff; }
   /* the chosen site looks like the loading bar: blue that breaks up into pixels. each site has its own pattern, set in settings.js. */
@@ -39,11 +39,18 @@
   }
   #sites label:has(:focus-visible) { outline: 2px solid #fff; outline-offset: -2px; }
   #sites input { position: absolute; opacity: 0; pointer-events: none; }
+  /* my links, at the very end of the site list. */
+  #links { display: flex; gap: 8px; padding: 12px; }
+  #links a { display: grid; place-items: center; width: 26px; height: 26px; background: var(--blue); color: #000; }
+  #links a:hover { background: #fff; }
+  #links a:focus-visible { outline-color: #fff; }
+  #links a::before { content: ''; width: 18px; height: 18px; background: currentColor; mask: var(--logo) center / contain no-repeat; }
+  #links a:first-child::before { width: 24px; height: 24px; } /* more detail, so a bit bigger */
   main { padding: 12px 16px; overflow-y: auto; }
   .title { display: flex; gap: 10px; align-items: center; height: 26px; }
-  .title h2 { font-size: 18px; }
+  .title h2 { font-size: 15px; line-height: 1; } /* like the stipple text */
   #saved { margin-left: auto; color: var(--soft); font-size: 12px; }
-  #open { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); background: var(--field); color: inherit; }
+  #open { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--soft); background: var(--field); color: inherit; }
   #open:hover { border-color: var(--blue); background: var(--blue); color: #111; }
   #open svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
   /* a light switch: up and blue is on, down and gray is off. */
@@ -117,7 +124,13 @@
     <img src="icons/icon.svg" alt="">
     <h1>stipple</h1>
   </header>
-  <div id="sites" role="radiogroup" aria-label="Site"></div>
+  <div id="side">
+    <div id="sites" role="radiogroup" aria-label="Site"></div>
+    <div id="links">
+      <a href="https://morningcawfee.com/" target="_blank" rel="noreferrer" title="morningcawfee.com" aria-label="morningcawfee.com" style="--logo: url(icons/cawfee.svg)"></a>
+      <a href="https://github.com/CawfeeInTheMorning" target="_blank" rel="noreferrer" title="GitHub" aria-label="GitHub" style="--logo: url(icons/github.svg)"></a>
+    </div>
+  </div>
 </nav>
 
 <main>
