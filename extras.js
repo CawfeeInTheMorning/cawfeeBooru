@@ -26,10 +26,11 @@
       // the logo links to the home page like the home tab does, but only the logo has this drawing.
       // the second one is for x's older layout.
       hideLogo: 'a[href="/home"]:has(svg[viewBox="0 0 240 240"]), header h1 a[href="/home"]',
-      hideHappening: '[data-cawfee-box="happening"]',
-      hideWhoToFollow: '[data-cawfee-box="follow"]',
-      hideLive: '[data-cawfee-card="live"]',
-      hideOffers: '[data-cawfee-card="offer"]',
+      hideHappening: '[data-stipple-box="happening"]',
+      hideWhoToFollow: '[data-stipple-box="follow"]',
+      hideLive: '[data-stipple-card="live"]',
+      hideOffers: '[data-stipple-card="offer"]',
+      hidePremiumPopup: '[data-stipple-popup]',
     },
     reddit: {
       hideGames: 'faceplate-tracker[noun="games_drawer"], faceplate-tracker[noun="games_drawer"] + hr, left-nav-games-section, games-section-badge-controller, a[href*="/r/GamesOnReddit"]',
@@ -64,14 +65,14 @@
 
   const sheet = new CSSStyleSheet();
   const DIM = `
-    [data-cawfee-dim] { opacity: .25 !important; transition: opacity .15s; }
-    [data-cawfee-dim]:hover { opacity: 1 !important; }`;
+    [data-stipple-dim] { opacity: .25 !important; transition: opacity .15s; }
+    [data-stipple-dim]:hover { opacity: 1 !important; }`;
   // the size chosen for the picture on a post. content.js marks the picture.
   const SIZES = `
-    [data-cawfee-size] { width: auto !important; height: auto !important; min-width: 0 !important; min-height: 0 !important; }
-    [data-cawfee-size="screen"] { max-width: 100% !important; max-height: calc(100vh - 16px) !important; }
-    [data-cawfee-size="width"] { max-width: 100% !important; max-height: none !important; }
-    [data-cawfee-size="full"] { max-width: none !important; max-height: none !important; }`;
+    [data-stipple-size] { width: auto !important; height: auto !important; min-width: 0 !important; min-height: 0 !important; }
+    [data-stipple-size="screen"] { max-width: 100% !important; max-height: calc(100vh - 16px) !important; }
+    [data-stipple-size="width"] { max-width: 100% !important; max-height: none !important; }
+    [data-stipple-size="full"] { max-width: none !important; max-height: none !important; }`;
 
   let settings;
   function readChanges(saved) {
@@ -156,6 +157,39 @@
     }
   }
 
+  // popups about buying premium that open by themselves. ones that open right after a click or
+  // a key press were asked for, so those stay.
+  const POPUP = '[role="dialog"], [role="alertdialog"], dialog[open]';
+  const startPath = location.pathname;
+  let lastInput = -Infinity;
+  const popups = new WeakMap(); // popup -> when it opened by itself, or null if it was asked for
+  function closeOffers() {
+    if (!settings.hidePremiumPopup) return;
+    // opening the premium page itself from a link or bookmark is fine too.
+    if (/^\/i\/(premium|verified)/.test(startPath) && location.pathname === startPath) return;
+    for (const popup of document.querySelectorAll(POPUP)) {
+      if (!popups.has(popup)) popups.set(popup, performance.now() - lastInput < 1500 ? null : performance.now());
+      const opened = popups.get(popup);
+      if (opened === null) continue;
+      // posts, forms and settings can mention premium too. those are left alone.
+      if (!/Premium/.test(popup.textContent) || popup.querySelector('article, input, textarea, [role="textbox"]') ||
+          /^\/(settings|compose|messages|i\/chat)|\/status\//.test(location.pathname)) continue;
+      // hidden while it closes. if that does not work it comes back, so the page is never stuck.
+      const tries = Number(popup.dataset.stippleTries || 0);
+      popup.toggleAttribute('data-stipple-popup', tries < 5);
+      if (tries >= 5) continue;
+      popup.dataset.stippleTries = tries + 1;
+      const buttons = [...popup.querySelectorAll('button, [role="button"]')];
+      const close =
+        buttons.find((el) => /^(close|dismiss)$/i.test(el.getAttribute('aria-label') || '') || el.matches('[data-testid="app-bar-close"]')) ||
+        buttons.find((el) => /^(maybe later|no thanks|not now|not interested|dismiss|close)$/i.test(el.textContent.trim())) ||
+        buttons.find((el) => !el.textContent.trim() && el.querySelector('svg')); // the x, in other languages
+      if (close) close.click();
+      else popup.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+      setTimeout(closeOffers, 300);
+    }
+  }
+
   let homeOpened = false; // whether "following" was picked since coming to the home page
   function openFollowing() {
     if (location.pathname !== '/home') homeOpened = false;
@@ -171,15 +205,16 @@
   function tidyX() {
     for (const [name, box] of Object.entries(BOXES)) {
       // a hidden box has no width, so keep the ones already found.
-      const known = [...document.querySelectorAll(`[data-cawfee-box="${box[0]}"]`)].filter((el) => !holdsMore(el));
-      mark('data-cawfee-box', settings[name] ? [...known, ...findBoxes(box)] : [], box[0]);
+      const known = [...document.querySelectorAll(`[data-stipple-box="${box[0]}"]`)].filter((el) => !holdsMore(el));
+      mark('data-stipple-box', settings[name] ? [...known, ...findBoxes(box)] : [], box[0]);
     }
     const cards = settings.hideLive || settings.hideOffers ? findCards() : [];
     for (const [name, [kind, fits]] of Object.entries(CARDS)) {
-      const known = document.querySelectorAll(`[data-cawfee-card="${kind}"]`);
-      mark('data-cawfee-card', settings[name] ? [...known, ...cards].filter(fits) : [], kind);
+      const known = document.querySelectorAll(`[data-stipple-card="${kind}"]`);
+      mark('data-stipple-card', settings[name] ? [...known, ...cards].filter(fits) : [], kind);
     }
     if (settings.homeFollowing) openFollowing();
+    closeOffers();
   }
 
   // ───────────── reddit ─────────────
@@ -196,9 +231,9 @@
     }
     if (picture.protocol !== 'https:' || !/(^|\.)redd\.it$/.test(picture.hostname)) return;
     // if reddit sends us right back, stay, instead of going around in circles.
-    const last = JSON.parse(sessionStorage.getItem('cawfeeBooru:viewer') || '{}');
+    const last = JSON.parse(sessionStorage.getItem('stipple:viewer') || '{}');
     if (last.target === target && Date.now() - last.time < 10000) return;
-    sessionStorage.setItem('cawfeeBooru:viewer', JSON.stringify({ target, time: Date.now() }));
+    sessionStorage.setItem('stipple:viewer', JSON.stringify({ target, time: Date.now() }));
     location.replace(picture.href);
   }
 
@@ -218,11 +253,11 @@
     // the "ask" button in the search bar is switched on by the page itself.
     for (const bar of document.querySelectorAll('reddit-search-large')) {
       if (settings.hideAnswers && bar.hasAttribute('show-ask-button')) {
-        bar.dataset.cawfeeAsk = bar.getAttribute('show-ask-button');
+        bar.dataset.stippleAsk = bar.getAttribute('show-ask-button');
         bar.removeAttribute('show-ask-button');
-      } else if (!settings.hideAnswers && 'cawfeeAsk' in bar.dataset) {
-        bar.setAttribute('show-ask-button', bar.dataset.cawfeeAsk);
-        delete bar.dataset.cawfeeAsk;
+      } else if (!settings.hideAnswers && 'stippleAsk' in bar.dataset) {
+        bar.setAttribute('show-ask-button', bar.dataset.stippleAsk);
+        delete bar.dataset.stippleAsk;
       }
     }
   }
@@ -250,7 +285,7 @@
     const pins = !settings.dimShopping ? [] : [...document.querySelectorAll('[data-grid-item]')].filter((pin) =>
       pin.querySelector('[data-test-id*="product-price"], [data-test-id*="shopping"]') ||
       [...pin.querySelectorAll('div, span')].some((el) => !el.children.length && PRICE.test(el.textContent.trim())));
-    mark('data-cawfee-dim', pins);
+    mark('data-stipple-dim', pins);
   }
 
   // ───────────── pixiv ─────────────
@@ -264,7 +299,7 @@
       const answer = await (await fetch(`/ajax/illust/recommend/illusts?${query}`)).json();
       for (const work of answer.body?.illusts || []) madeByAi.set(String(work.id), work.aiType === 2);
     } catch (error) {
-      console.warn('[cawfeeBooru]', error);
+      console.warn('[stipple]', error);
     }
     setTimeout(() => {
       asking = false;
@@ -279,7 +314,7 @@
       .filter(({ id }) => id && !location.pathname.endsWith(`/artworks/${id}`));
     const unknown = [...new Set(pictures.map(({ id }) => id))].filter((id) => !madeByAi.has(id)).slice(0, 50);
     if (unknown.length && !asking) askPixiv(unknown);
-    mark('data-cawfee-dim', pictures.filter(({ id }) => madeByAi.get(id)).map(({ link }) => link));
+    mark('data-stipple-dim', pictures.filter(({ id }) => madeByAi.get(id)).map(({ link }) => link));
   }
 
   // ───────────── video volume ─────────────
@@ -349,6 +384,15 @@
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   if (siteName === 'reddit' && settings.directImages) leaveViewer();
   if (siteName === 'twitter') for (const type of ['click', 'auxclick']) window.addEventListener(type, skipLogo, true);
+  if (siteName === 'twitter') {
+    for (const type of ['pointerdown', 'keydown']) {
+      window.addEventListener(type, (event) => {
+        if (event.isTrusted) lastInput = performance.now();
+      }, true);
+    }
+    // right away, so the popup does not flash by first.
+    new MutationObserver(closeOffers).observe(document, { childList: true, subtree: true });
+  }
   if (isBooru) watchVolume();
   else {
     update();

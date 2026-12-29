@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "cawfeeBooru",
-  "version": "1.4.0",
+  "name": "stipple",
+  "version": "1.5.0",
   "description": "One-click original-quality downloads from booru sites, Pixiv, X, Nijie and Sankaku.",
   "minimum_chrome_version": "116",
   "icons": {
@@ -11,7 +11,7 @@
     "128": "icons/128.png"
   },
   "action": {
-    "default_title": "cawfeeBooru settings",
+    "default_title": "stipple settings",
     "default_popup": "settings.html"
   },
   "background": {

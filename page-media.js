@@ -237,11 +237,11 @@
   };
 
   // content.js asks "owner <picture name or address>", "post <id>" or "size <address>" and is answered right away.
-  document.addEventListener('cawfeeBooru:ask', ({ detail }) => {
+  document.addEventListener('stipple:ask', ({ detail }) => {
     const [kind, value] = String(detail).split(' ');
     const answer = site[kind]?.(value);
     document.dispatchEvent(
-      new CustomEvent('cawfeeBooru:answer', { detail: JSON.stringify(answer ?? null) })
+      new CustomEvent('stipple:answer', { detail: JSON.stringify(answer ?? null) })
     );
   });
 })();

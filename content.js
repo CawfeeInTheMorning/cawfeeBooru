@@ -269,9 +269,9 @@
   function askPage(question) {
     let answer = null;
     const listen = (event) => { answer = JSON.parse(event.detail); };
-    document.addEventListener('cawfeeBooru:answer', listen, { once: true });
-    document.dispatchEvent(new CustomEvent('cawfeeBooru:ask', { detail: question }));
-    document.removeEventListener('cawfeeBooru:answer', listen);
+    document.addEventListener('stipple:answer', listen, { once: true });
+    document.dispatchEvent(new CustomEvent('stipple:ask', { detail: question }));
+    document.removeEventListener('stipple:answer', listen);
     return answer;
   }
   const pictureKey = (url) => /([^/?]+?)(?:\.\w+)?(?:\?|$)/.exec(url)?.[1];
@@ -1029,7 +1029,7 @@ const hentaienvy = {
     try {
       await step();
     } catch (error) {
-      console.error('[cawfeeBooru]', error);
+      console.error('[stipple]', error);
       toast(`Post ${id}: ${error.message}`);
     } finally {
       setStatus(id, null);
@@ -1134,8 +1134,10 @@ const hentaienvy = {
   const root = host.attachShadow({ mode: 'open' });
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(`
-    :host { all: initial; position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647; }
+    :host { all: initial; position: absolute; top: 0; left: 0; width: 0; height: 0; }
+    /* the buttons and the menu each get their own layer on the page, see layerFor below. */
     button {
+      z-index: 2147483645;
       position: absolute; box-sizing: border-box; cursor: pointer; white-space: nowrap; overflow: hidden;
       border: 0; border-radius: 0;
       background: #3d9bff; color: #111; font: 700 14px/1 system-ui, sans-serif;
@@ -1167,7 +1169,7 @@ const hentaienvy = {
     @keyframes bounce { 50% { transform: translateY(-64px); } }
     @media (prefers-reduced-motion: reduce) { button:hover .arrow { animation: none; } }
     button[hidden] { display: none; }
-    #page { z-index: 1; min-width: 112px; height: 40px; padding: 0 16px; }
+    #page { min-width: 112px; height: 40px; padding: 0 16px; }
     .thumb { min-width: 30px; height: 30px; padding: 0 7px; }
     /* grows from the corner of the image. --scale comes from the settings. */
     .thumb { transform: scale(var(--scale)); transform-origin: 0 0; }
@@ -1175,7 +1177,7 @@ const hentaienvy = {
     /* while its menu is open, the button has turned into the menu. */
     button.anchor { visibility: hidden; }
     .menu {
-      position: absolute; z-index: 2; box-sizing: border-box; width: 264px; overflow: hidden;
+      position: absolute; z-index: 2147483646; box-sizing: border-box; width: 264px; overflow: hidden;
       border: 1px solid #d3e8ff; background: #d3e8ff; color: #111;
       font: 13px/1.3 system-ui, sans-serif; box-shadow: 0 8px 28px rgba(0,0,0,.5);
     }
@@ -1189,7 +1191,7 @@ const hentaienvy = {
       position: absolute; left: 50%; width: 262px; opacity: 0; pointer-events: none;
       text-align: center; white-space: nowrap; font: 700 14px/20px system-ui, sans-serif;
     }
-    .menu button { position: relative; box-shadow: none; }
+    .menu button { position: relative; z-index: auto; box-shadow: none; }
     .menu .top { display: flex; gap: 6px; }
     .menu .all { flex: 1; padding: 11px 6px; }
     .menu .close { flex: none; width: 38px; padding: 0; }
@@ -1211,7 +1213,7 @@ const hentaienvy = {
     .menu span .icon { width: 9px; height: 9px; vertical-align: 0; }
     .menu .saved span { background: #2fd75f; }
     #toast {
-      position: fixed; z-index: 4; right: 20px; bottom: 20px; width: max-content; max-width: 340px;
+      position: fixed; z-index: 2147483647; right: 20px; bottom: 20px; width: max-content; max-width: 340px;
       padding: 12px 16px; background: #8f1f1f; color: #fff;
       font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 2px 8px rgba(0,0,0,.4);
     }
@@ -1622,6 +1624,7 @@ const hentaienvy = {
   const thumbs = new Map(); // thumbnail element -> { link, button }
   let mainMedia = null;
   let mainRadius = 0;
+  let mainLayer = 0;
   let sized = null; // the picture that has the chosen size
   const originals = new Map(); // post id -> address of its original picture, or null
 
@@ -1725,10 +1728,10 @@ const hentaienvy = {
   function sizeMain(pageId) {
     const size = isBooru && pageId && settings.imageSize;
     const picture = size && size !== 'site' ? findMainMedia(pageId) : null;
-    if (sized && sized !== picture) delete sized.dataset.cawfeeSize;
+    if (sized && sized !== picture) delete sized.dataset.stippleSize;
     sized = picture;
     if (picture?.tagName !== 'IMG') return; // video players have their own ideas about size
-    if (picture.dataset.cawfeeSize !== size) picture.dataset.cawfeeSize = size;
+    if (picture.dataset.stippleSize !== size) picture.dataset.stippleSize = size;
     if (size === 'full') showOriginal(pageId, picture);
   }
 
@@ -1741,13 +1744,13 @@ const hentaienvy = {
         const isPicture = /^(jpe?g|png|gif|webp|avif)$/.test(file?.ext || extFromUrl(file?.url || ''));
         if (isPicture) originals.set(id, new URL(file.url, location.href).href);
       } catch (error) {
-        console.warn('[cawfeeBooru]', error);
+        console.warn('[stipple]', error);
       }
     }
     const url = originals.get(id);
     if (!url || sized !== picture || postIdFrom(location.href) !== id || picture.src === url) return;
-    if (picture.dataset.cawfeeOriginal === url) return; // tried before, and the site put its own back
-    picture.dataset.cawfeeOriginal = url;
+    if (picture.dataset.stippleOriginal === url) return; // tried before, and the site put its own back
+    picture.dataset.stippleOriginal = url;
     // load it first, so the picture does not go blank meanwhile, or for good if this fails.
     const ready = Object.assign(new Image(), { src: url });
     try {
@@ -1768,13 +1771,13 @@ const hentaienvy = {
       isBooru && settings.dimDownloaded ? images.filter(({ id }) => downloaded.has(id)).map(({ image }) => image) : []
     );
     if (!isBooru) return; // others have their own reasons to dim, see extras.js
-    for (const el of document.querySelectorAll('[data-cawfee-dim]')) if (!wanted.has(el)) delete el.dataset.cawfeeDim;
-    for (const el of wanted) el.dataset.cawfeeDim ??= '';
+    for (const el of document.querySelectorAll('[data-stipple-dim]')) if (!wanted.has(el)) delete el.dataset.stippleDim;
+    for (const el of wanted) el.dataset.stippleDim ??= '';
   }
 
   // ───────────── arrow keys ─────────────
   // on a list, the arrows turn the page. on a post, they go through the list it was opened from.
-  const LIST = 'cawfeeBooru:list'; // remembered for this tab only
+  const LIST = 'stipple:list'; // remembered for this tab only
   function pageLinks() {
     const current = document.querySelector('#paginator b, .pagination b');
     const beside = (side) => (current?.[side]?.matches('a[href]') ? current[side] : null);
@@ -1829,9 +1832,12 @@ const hentaienvy = {
     const openId = site.find ? null : postIdFrom(location.href);
     sizeMain(openId);
     const pageId = enabled ? openId : null;
+    findHeaders();
+    for (const header of headers.keys()) headers.set(header, layerOf(header));
     pageButton.dataset.post = pageId || '';
     mainMedia = pageId ? findMainMedia(pageId) : null;
     mainRadius = mainMedia ? cornerRadius(mainMedia, 'right') : 0;
+    mainLayer = mainMedia ? layerOf(mainMedia) : 0;
 
     const found = new Set();
     const images = site.find ? (enabled ? site.find() : []) : linkedImages(openId);
@@ -1846,6 +1852,7 @@ const hentaienvy = {
         thumbs.set(image, thumb);
       }
       thumb.link = link;
+      thumb.layer = layerOf(image);
       thumb.radius = cornerRadius(image, thumbsOnLeft ? 'left' : 'right');
       thumb.button.dataset.post = id;
     }
@@ -1860,9 +1867,9 @@ const hentaienvy = {
   }
 
   // true when the thumbnail's corner can really be seen, i.e. it is not cut off
-  // by a carousel or covered by a menu or popup.
+  // by a carousel or covered by a menu or popup. headers do not count: buttons slide under them.
   function cornerVisible(link, image, x, y) {
-    const stack = document.elementsFromPoint(x, y).filter((el) => el !== host);
+    const stack = document.elementsFromPoint(x, y).filter((el) => el !== host && !inHeader(el, image));
     const top = stack[0];
     if (site.find) {
       // `link` is the whole post here, so also check that the image itself reaches this spot.
@@ -1879,6 +1886,91 @@ const hentaienvy = {
         around.some((el) => stack.includes(el));
     }
     return Boolean(top) && (link.contains(top) || Boolean(link.parentElement?.contains(top)));
+  }
+
+  // ───────────── headers ─────────────
+  // bars that stay at the top of the screen, with the layer each one is on. buttons go one
+  // layer below them, so the browser itself slides them under, exactly in step with the page.
+  const headers = new Map();
+
+  function findHeaders() {
+    for (const header of headers.keys()) if (!header.isConnected) headers.delete(header);
+    for (const part of [0.1, 0.5, 0.9]) {
+      // there can be a second bar right below the first.
+      for (let y = 1, tries = 0; tries < 3; tries++) {
+        let below = y;
+        for (const el of document.elementsFromPoint(window.innerWidth * part, y)) {
+          if (el === host) continue;
+          let header = el;
+          while (header && !/fixed|sticky/.test(getComputedStyle(header).position)) header = header.parentElement;
+          if (!header) continue;
+          const { bottom, width } = header.getBoundingClientRect();
+          // headers are wide and near the top. other floating things are not headers.
+          if (width < window.innerWidth / 3 || bottom > window.innerHeight / 2) continue;
+          if (!headers.has(header)) headers.set(header, layerOf(header));
+          below = Math.max(below, bottom + 1);
+        }
+        if (below <= y) break;
+        y = below;
+      }
+    }
+  }
+
+  const inHeader = (el, image) =>
+    [...headers.keys()].some((header) => header.contains(el) && !header.contains(image));
+
+  // the layer (z-index) something is on, seen from the whole page. a box that keeps its
+  // own layers inside takes everything in it along, so the outermost one decides.
+  function layerOf(element) {
+    let layer = 0;
+    for (let el = element; el && el !== document.documentElement; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      const placed = style.position !== 'static' ||
+        /flex|grid/.test(el.parentElement ? getComputedStyle(el.parentElement).display : '');
+      const own = placed && style.zIndex !== 'auto';
+      if (own) layer = Number(style.zIndex);
+      else if (
+        /fixed|sticky/.test(style.position) || style.opacity !== '1' || style.isolation === 'isolate' ||
+        style.mixBlendMode !== 'normal' || /transform|opacity|filter|perspective/.test(style.willChange) ||
+        /paint|layout|strict|content/.test(style.contain) ||
+        ['transform', 'translate', 'scale', 'rotate', 'filter', 'backdropFilter', 'perspective', 'clipPath', 'maskImage']
+          .some((name) => style[name] && style[name] !== 'none')
+      ) layer = 0;
+    }
+    return layer;
+  }
+
+  // the layer for an image's button, or null when there is no room between image and header.
+  function layerFor(image, layer) {
+    const above = [...headers].filter(([header]) => !header.contains(image)).map(([, its]) => its);
+    if (!above.length) return TOP_LAYER;
+    const lowest = Math.min(...above);
+    return lowest > layer ? Math.min(lowest - 1, TOP_LAYER) : null;
+  }
+  const TOP_LAYER = 2147483645;
+
+  // without room for a layer, the button is on top of everything and the part of it that is
+  // under a header has to be cut off by hand. that is always a moment behind while scrolling.
+  function coveredBy(image, x, top, height) {
+    if (top >= window.innerHeight || top + height <= 0) return 0;
+    let covered = 0;
+    for (const header of headers.keys()) {
+      if (header.contains(image)) continue;
+      const box = header.getBoundingClientRect();
+      if (box.top > Math.max(top + covered, 0) + 1 || box.bottom <= top || x < box.left || x > box.right) continue;
+      // a picture opened over the whole page covers the header, not the other way around.
+      const y = Math.max(box.top, top, 0) + 1;
+      const stack = document.elementsFromPoint(x, y);
+      const at = stack.findIndex((el) => header.contains(el));
+      const picture = stack.findIndex((el) => el !== host && el.contains(image));
+      if (at >= 0 && (picture < 0 || at < picture)) covered = Math.max(covered, box.bottom - top);
+    }
+    return Math.min(covered, height);
+  }
+
+  function putInLayer(button, layer, covered) {
+    button.style.zIndex = layer ?? TOP_LAYER;
+    button.style.clipPath = covered > 0 ? `inset(${covered / scale}px 0 0 0)` : '';
   }
 
   // line the buttons up with their images.
@@ -1907,6 +1999,7 @@ const hentaienvy = {
   }
 
   function placeButtons() {
+    findHeaders();
     const origin = host.getBoundingClientRect();
     const viewWidth = document.documentElement.clientWidth;
     const viewHeight = window.innerHeight;
@@ -1927,13 +2020,18 @@ const hentaienvy = {
         (menu?.button === button || cornerVisible(link, image, thumbsOnLeft ? x + 12 : x - 12, Math.min(Math.max(y + 12, 1), viewHeight - 1)));
       const pinned = staysPut(image, thumb, box.top);
       const from = pinned ? { left: 0, top: 0 } : origin;
-      moves.push([button, visible, pinned, keepIn(x + shift.x, button) - from.left, y + shift.y - from.top]);
+      const layer = layerFor(image, thumb.layer);
+      const half = (button.offsetWidth * scale) / 2;
+      const covered = visible && layer === null
+        ? coveredBy(image, x + shift.x + (thumbsOnLeft ? half : -half), y + shift.y, button.offsetHeight * scale) : 0;
+      moves.push([button, visible, pinned, keepIn(x + shift.x, button) - from.left, y + shift.y - from.top, layer, covered]);
     }
-    for (const [button, visible, pinned, x, y] of moves) {
+    for (const [button, visible, pinned, x, y, layer, covered] of moves) {
       button.hidden = !visible;
       button.style.position = pinned ? 'fixed' : 'absolute';
       button.style.left = `${x}px`;
       button.style.top = `${y}px`;
+      putInLayer(button, layer, covered);
     }
 
     pageButton.hidden = !pageButton.dataset.post;
@@ -1941,25 +2039,24 @@ const hentaienvy = {
     const box = mainMedia?.isConnected ? shownBox(mainMedia) : null;
     if (!box || !box.width) {
       // no image found (yet): fall back to the corner of the window.
+      putInLayer(pageButton, TOP_LAYER, 0);
       pageButton.style.position = 'fixed';
       pageButton.style.left = `${keepIn(viewWidth - 20 + shift.x, pageButton)}px`;
       pageButton.style.top = `${70 + shift.y}px`;
       return;
     }
-    // only next to the image's real corner, not when that is scrolled out of view.
-    const atCorner = box.top >= 0 && box.right <= viewWidth;
+    // only next to the image's real corner, not when that is off to the side.
+    const atCorner = box.right <= viewWidth;
     const inset = matchCorner(pageButton, atCorner ? mainRadius : 0, 'right', 8);
     const x = keepIn(Math.min(box.right, viewWidth) - inset + shift.x, pageButton);
-    if (box.top >= 0) {
-      pageButton.style.position = 'absolute';
-      pageButton.style.left = `${x - origin.left}px`;
-      pageButton.style.top = `${box.top + inset + shift.y - origin.top}px`;
-    } else {
-      // scrolled partway down a tall image: stay in view until the image ends.
-      pageButton.style.position = 'fixed';
-      pageButton.style.left = `${x}px`;
-      pageButton.style.top = `${Math.min(8 + shift.y, box.bottom - pageButton.offsetHeight * scale - 8)}px`;
-    }
+    // it scrolls along with the image, and slides under the site's header like the image does.
+    const y = box.top + inset + shift.y;
+    pageButton.style.position = 'absolute';
+    pageButton.style.left = `${x - origin.left}px`;
+    pageButton.style.top = `${y - origin.top}px`;
+    const layer = layerFor(mainMedia, mainLayer);
+    putInLayer(pageButton, layer, layer === null
+      ? coveredBy(mainMedia, x - (pageButton.offsetWidth * scale) / 2, y, pageButton.offsetHeight * scale) : 0);
   }
 
   let placeQueued = false;

@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS = {
   hideWhoToFollow: false,
   hideLive: false,
   hideOffers: false,
+  hidePremiumPopup: false,
   homeFollowing: false,
   // reddit: open pictures without reddit's page around them, and parts to hide.
   directImages: false,

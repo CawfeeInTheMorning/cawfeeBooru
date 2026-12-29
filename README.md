@@ -1,6 +1,6 @@
 <img src="icons/icon.svg" width="72" alt="">
 
-# cawfeeBooru
+# stipple
 
 a little chrome extension that puts a download button on images, so you can grab the original quality with one click.
 
@@ -37,7 +37,7 @@ the subscription sites only work with what your own account can already open. lo
 find these in the settings after picking the site.
 
 - **boorus:** pick a size for the picture on a post (fit to screen, fit to width, or the full size original), dim posts you already downloaded, and remember the video volume. gelbooru, rule34.xxx, safebooru and zerochan also get arrow keys for previous and next
-- **x:** hide the grok, premium, calls and ads tabs, the logo, "what's happening", "who to follow", "live on x" and the grok and premium offers, and open home on "following"
+- **x:** hide the grok, premium, calls and ads tabs, the logo, "what's happening", "who to follow", "live on x" and the grok and premium offers, block premium popups, and open home on "following"
 - **reddit:** open images directly instead of in reddit's viewer page, and hide games, explore, news, popular, ask / answers, premium, trending searches, recent communities, custom feeds and recent posts
 - **pixiv:** dim works marked as ai-generated
 - **pinterest:** dim shopping pins
@@ -50,7 +50,7 @@ find these in the settings after picking the site.
 2. go to `chrome://extensions` and turn on **developer mode** in the top right
 3. click **load unpacked** and pick the folder
 
-that's it! click the coffee cup in your toolbar to open the settings. every site has its own light switch in there, in case you don't want the button on it.
+that's it! click the pixel arrow in your toolbar to open the settings. every site has its own light switch in there, in case you don't want the button on it.
 
 **to update:** replace the files, hit the reload arrow on the extension's card, then refresh any tabs you had open.
 
