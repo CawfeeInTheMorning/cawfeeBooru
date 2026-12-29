@@ -73,7 +73,9 @@ that's it! click the pixel arrow in your toolbar to open the settings. every sit
 
 want to add a site that runs on the same software as one of these? add it to `SITES` in `content.js`, `SITE_LIST` in `defaults.js`, `REFERERS` in `background.js`, and all three site lists in `manifest.json` (both long ones under `content_scripts`, and `host_permissions`).
 
-nothing you do gets sent to me or anyone else, it only talks to the sites you're downloading from.
+## privacy
+
+nothing you do gets sent to me. stipple only talks to the sites you use it on and the servers they use. the details are in the [privacy policy](PRIVACY.md).
 
 ## credits
 
