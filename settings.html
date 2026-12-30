@@ -125,105 +125,105 @@
     <h1>stipple</h1>
   </header>
   <div id="side">
-    <div id="sites" role="radiogroup" aria-label="Site"></div>
+    <div id="sites" role="radiogroup" aria-label="site"></div>
     <div id="links">
       <a href="https://morningcawfee.com/" target="_blank" rel="noreferrer" title="morningcawfee.com" aria-label="morningcawfee.com" style="--logo: url(icons/cawfee.svg)"></a>
-      <a href="https://github.com/CawfeeInTheMorning" target="_blank" rel="noreferrer" title="GitHub" aria-label="GitHub" style="--logo: url(icons/github.svg)"></a>
+      <a href="https://github.com/CawfeeInTheMorning" target="_blank" rel="noreferrer" title="github" aria-label="github" style="--logo: url(icons/github.svg)"></a>
     </div>
   </div>
 </nav>
 
 <main>
-<div class="title"><h2 id="siteTitle"></h2><span id="saved" role="status"></span><input type="checkbox" role="switch" id="enabled" aria-label="Download button on this site"><a id="open" target="_blank" rel="noreferrer"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M4 2H10V8"/></svg></a></div>
+<div class="title"><h2 id="siteTitle"></h2><span id="saved" role="status"></span><input type="checkbox" role="switch" id="enabled" aria-label="download button on this site"><a id="open" target="_blank" rel="noreferrer"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M4 2H10V8"/></svg></a></div>
 <p id="note"></p>
 
 <section>
-  <div class="head"><h2>Download button</h2><button type="button" data-reset="x y scale"></button></div>
-  <div class="slider"><label for="x">X offset</label><input type="range" data-for="x" min="-100" max="100" aria-label="X offset"><input type="number" id="x" min="-100" max="100"><div class="steps"><button type="button" tabindex="-1" data-step="1" aria-label="Increase"><svg viewBox="0 0 8 5"><path d="M4 0 8 5H0Z"/></svg></button><button type="button" tabindex="-1" data-step="-1" aria-label="Decrease"><svg viewBox="0 0 8 5"><path d="M0 0H8L4 5Z"/></svg></button></div><span>px</span></div>
-  <div class="slider"><label for="y">Y offset</label><input type="range" data-for="y" min="-100" max="100" aria-label="Y offset"><input type="number" id="y" min="-100" max="100"><div class="steps"><button type="button" tabindex="-1" data-step="1" aria-label="Increase"><svg viewBox="0 0 8 5"><path d="M4 0 8 5H0Z"/></svg></button><button type="button" tabindex="-1" data-step="-1" aria-label="Decrease"><svg viewBox="0 0 8 5"><path d="M0 0H8L4 5Z"/></svg></button></div><span>px</span></div>
-  <div class="slider"><label for="scale">Size</label><input type="range" data-for="scale" min="50" max="200" step="5" aria-label="Size"><input type="number" id="scale" min="50" max="200"><div class="steps"><button type="button" tabindex="-1" data-step="1" aria-label="Increase"><svg viewBox="0 0 8 5"><path d="M4 0 8 5H0Z"/></svg></button><button type="button" tabindex="-1" data-step="-1" aria-label="Decrease"><svg viewBox="0 0 8 5"><path d="M0 0H8L4 5Z"/></svg></button></div><span>%</span></div>
+  <div class="head"><h2>button</h2><button type="button" data-reset="x y scale"></button></div>
+  <div class="slider"><label for="x">x offset</label><input type="range" data-for="x" min="-100" max="100" aria-label="x offset"><input type="number" id="x" min="-100" max="100"><div class="steps"><button type="button" tabindex="-1" data-step="1" aria-label="increase"><svg viewBox="0 0 8 5"><path d="M4 0 8 5H0Z"/></svg></button><button type="button" tabindex="-1" data-step="-1" aria-label="decrease"><svg viewBox="0 0 8 5"><path d="M0 0H8L4 5Z"/></svg></button></div><span>px</span></div>
+  <div class="slider"><label for="y">y offset</label><input type="range" data-for="y" min="-100" max="100" aria-label="y offset"><input type="number" id="y" min="-100" max="100"><div class="steps"><button type="button" tabindex="-1" data-step="1" aria-label="increase"><svg viewBox="0 0 8 5"><path d="M4 0 8 5H0Z"/></svg></button><button type="button" tabindex="-1" data-step="-1" aria-label="decrease"><svg viewBox="0 0 8 5"><path d="M0 0H8L4 5Z"/></svg></button></div><span>px</span></div>
+  <div class="slider"><label for="scale">size</label><input type="range" data-for="scale" min="50" max="200" step="5" aria-label="size"><input type="number" id="scale" min="50" max="200"><div class="steps"><button type="button" tabindex="-1" data-step="1" aria-label="increase"><svg viewBox="0 0 8 5"><path d="M4 0 8 5H0Z"/></svg></button><button type="button" tabindex="-1" data-step="-1" aria-label="decrease"><svg viewBox="0 0 8 5"><path d="M0 0H8L4 5Z"/></svg></button></div><span>%</span></div>
 </section>
 
 <section class="files">
-  <div class="head"><h2>Files</h2><button type="button" data-reset="filename useFolders folder"></button></div>
-  <label id="nameField">File name <input type="text" id="filename" spellcheck="false"></label>
+  <div class="head"><h2>files</h2><button type="button" data-reset="filename useFolders folder"></button></div>
+  <label id="nameField">file name <input type="text" id="filename" spellcheck="false"></label>
   <p id="ownNames" hidden>x posts keep their own file names, like <code>[twitter] artist—date—post—image</code>.</p>
-  <label class="check"><input type="checkbox" id="useFolders"> <span>Download into Folders</span></label>
-  <label>Folder <input type="text" id="folder" spellcheck="false"></label>
-  <small>You can use <code>{site}</code> <code>{id}</code> <code>{artist}</code> <code>{character}</code> <code>{title}</code> <code>{md5}</code></small>
+  <label class="check"><input type="checkbox" id="useFolders"> <span>download to folder</span></label>
+  <label>folder <input type="text" id="folder" spellcheck="false"></label>
+  <small>you can use <code>{site}</code> <code>{id}</code> <code>{artist}</code> <code>{character}</code> <code>{title}</code> <code>{md5}</code></small>
 </section>
 
 <section class="files" data-site="twitter">
-  <div class="head"><h2>X (Twitter)</h2></div>
-  <label class="check"><input type="checkbox" id="realGifs"> <span>Save GIFs as .gif files <small>Off saves them as .mp4 videos.</small></span></label>
+  <div class="head"><h2>x (twitter)</h2></div>
+  <label class="check"><input type="checkbox" id="realGifs"> <span>save gifs as .gif files <small>off saves them as .mp4 videos.</small></span></label>
 </section>
 
 <section class="files" data-site="twitter">
-  <div class="head"><h2>Quality of Life</h2></div>
+  <div class="head"><h2>quality of life</h2></div>
   <div class="pair">
-    <label class="check"><input type="checkbox" id="hideGrok"> <span>Hide Grok tab</span></label>
-    <label class="check"><input type="checkbox" id="hidePremium"> <span>Hide Premium tab</span></label>
-    <label class="check"><input type="checkbox" id="hideCalls"> <span>Hide Calls tab</span></label>
-    <label class="check"><input type="checkbox" id="hideAds"> <span>Hide Ads tab</span></label>
-    <label class="check"><input type="checkbox" id="hideLogo"> <span>Hide X logo</span></label>
-    <label class="check"><input type="checkbox" id="hideHappening"> <span>Hide What’s happening</span></label>
-    <label class="check"><input type="checkbox" id="hideWhoToFollow"> <span>Hide Who to follow</span></label>
-    <label class="check"><input type="checkbox" id="hideLive"> <span>Hide Live on X</span></label>
-    <label class="check"><input type="checkbox" id="hideOffers"> <span>Hide Grok and Premium offers</span></label>
-    <label class="check"><input type="checkbox" id="hidePremiumPopup"> <span>Block Premium popups</span></label>
+    <label class="check"><input type="checkbox" id="hideGrok"> <span>hide grok tab</span></label>
+    <label class="check"><input type="checkbox" id="hidePremium"> <span>hide premium tab</span></label>
+    <label class="check"><input type="checkbox" id="hideCalls"> <span>hide calls tab</span></label>
+    <label class="check"><input type="checkbox" id="hideAds"> <span>hide ads tab</span></label>
+    <label class="check"><input type="checkbox" id="hideLogo"> <span>hide x logo</span></label>
+    <label class="check"><input type="checkbox" id="hideHappening"> <span>hide what’s happening</span></label>
+    <label class="check"><input type="checkbox" id="hideWhoToFollow"> <span>hide who to follow</span></label>
+    <label class="check"><input type="checkbox" id="hideLive"> <span>hide live on x</span></label>
+    <label class="check"><input type="checkbox" id="hideOffers"> <span>hide grok and premium offers</span></label>
+    <label class="check"><input type="checkbox" id="hidePremiumPopup"> <span>block premium popups</span></label>
   </div>
-  <label class="check"><input type="checkbox" id="homeFollowing"> <span>Open Home on Following</span></label>
+  <label class="check"><input type="checkbox" id="homeFollowing"> <span>open home on following</span></label>
 </section>
 
 <section class="files" data-group="boorus">
-  <div class="head"><h2 id="boorusTitle">Quality of Life</h2><button type="button" data-reset="imageSize dimDownloaded rememberVolume arrowKeys"></button></div>
-  <label>Image size on posts <select id="imageSize"><option value="site">Leave it to the site</option><option value="screen">Fit to screen</option><option value="width">Fit to width</option><option value="full">Full size original</option></select></label>
-  <label class="check"><input type="checkbox" id="dimDownloaded"> <span>Dim posts you already downloaded</span></label>
-  <label class="check"><input type="checkbox" id="rememberVolume"> <span>Remember video volume</span></label>
-  <div data-group="arrows"><label class="check"><input type="checkbox" id="arrowKeys"> <span>Arrow keys for previous and next <small>Gelbooru, rule34.xxx, Safebooru and Zerochan.</small></span></label></div>
+  <div class="head"><h2 id="boorusTitle">quality of life</h2><button type="button" data-reset="imageSize dimDownloaded rememberVolume arrowKeys"></button></div>
+  <label>image size on posts <select id="imageSize"><option value="site">leave it to the site</option><option value="screen">fit to screen</option><option value="width">fit to width</option><option value="full">full size original</option></select></label>
+  <label class="check"><input type="checkbox" id="dimDownloaded"> <span>dim posts you already downloaded</span></label>
+  <label class="check"><input type="checkbox" id="rememberVolume"> <span>remember video volume</span></label>
+  <div data-group="arrows"><label class="check"><input type="checkbox" id="arrowKeys"> <span>arrow keys for previous and next <small>gelbooru, rule34.xxx, safebooru and zerochan.</small></span></label></div>
 </section>
 
 <section class="files" data-site="reddit">
-  <div class="head"><h2>Quality of Life</h2></div>
-  <label class="check"><input type="checkbox" id="directImages"> <span>Open images directly <small>Skips Reddit’s viewer page when an image opens in its own tab.</small></span></label>
+  <div class="head"><h2>quality of life</h2></div>
+  <label class="check"><input type="checkbox" id="directImages"> <span>open images directly <small>skips reddit’s viewer page when an image opens in its own tab.</small></span></label>
   <div class="pair">
-    <label class="check"><input type="checkbox" id="hideGames"> <span>Hide Games</span></label>
-    <label class="check"><input type="checkbox" id="hideExplore"> <span>Hide Explore</span></label>
-    <label class="check"><input type="checkbox" id="hideNews"> <span>Hide News</span></label>
-    <label class="check"><input type="checkbox" id="hidePopular"> <span>Hide Popular</span></label>
-    <label class="check"><input type="checkbox" id="hideAnswers"> <span>Hide Ask / Answers</span></label>
-    <label class="check"><input type="checkbox" id="hideRedditPremium"> <span>Hide Premium</span></label>
-    <label class="check"><input type="checkbox" id="hideTrending"> <span>Hide trending searches</span></label>
-    <label class="check"><input type="checkbox" id="hideRecentCommunities"> <span>Hide recent communities</span></label>
-    <label class="check"><input type="checkbox" id="hideCustomFeeds"> <span>Hide custom feeds</span></label>
-    <label class="check"><input type="checkbox" id="hideRecentPosts"> <span>Hide recent posts</span></label>
+    <label class="check"><input type="checkbox" id="hideGames"> <span>hide games</span></label>
+    <label class="check"><input type="checkbox" id="hideExplore"> <span>hide explore</span></label>
+    <label class="check"><input type="checkbox" id="hideNews"> <span>hide news</span></label>
+    <label class="check"><input type="checkbox" id="hidePopular"> <span>hide popular</span></label>
+    <label class="check"><input type="checkbox" id="hideAnswers"> <span>hide ask / answers</span></label>
+    <label class="check"><input type="checkbox" id="hideRedditPremium"> <span>hide premium</span></label>
+    <label class="check"><input type="checkbox" id="hideTrending"> <span>hide trending searches</span></label>
+    <label class="check"><input type="checkbox" id="hideRecentCommunities"> <span>hide recent communities</span></label>
+    <label class="check"><input type="checkbox" id="hideCustomFeeds"> <span>hide custom feeds</span></label>
+    <label class="check"><input type="checkbox" id="hideRecentPosts"> <span>hide recent posts</span></label>
   </div>
 </section>
 
 <section class="files" data-site="bluesky">
-  <div class="head"><h2>Quality of Life</h2></div>
-  <label class="check"><input type="checkbox" id="hideSuggested"> <span>Hide “Suggested for you”</span></label>
+  <div class="head"><h2>quality of life</h2></div>
+  <label class="check"><input type="checkbox" id="hideSuggested"> <span>hide “suggested for you”</span></label>
 </section>
 
 <section class="files" data-site="patreon">
-  <div class="head"><h2>Quality of Life</h2></div>
-  <label class="check"><input type="checkbox" id="autoLoadMore"> <span>Load more posts while scrolling</span></label>
-  <label class="check"><input type="checkbox" id="hidePatreonSidebar"> <span>Hide sidebar</span></label>
+  <div class="head"><h2>quality of life</h2></div>
+  <label class="check"><input type="checkbox" id="autoLoadMore"> <span>load more posts while scrolling</span></label>
+  <label class="check"><input type="checkbox" id="hidePatreonSidebar"> <span>hide sidebar</span></label>
 </section>
 
 <section class="files" data-site="pinterest">
-  <div class="head"><h2>Quality of Life</h2></div>
-  <label class="check"><input type="checkbox" id="dimShopping"> <span>Dim shopping pins <small>Pins with a price. Point at one to see it normally.</small></span></label>
+  <div class="head"><h2>quality of life</h2></div>
+  <label class="check"><input type="checkbox" id="dimShopping"> <span>dim shopping pins <small>pins with a price. point at one to see it normally.</small></span></label>
 </section>
 
 <section class="files" id="pixiv" data-site="pixiv">
-  <div class="head"><h2>Pixiv</h2></div>
-  <label class="check"><input type="checkbox" id="convertPixivAnimations"> <span>Save Pixiv animations as video <small>Off saves a zip of the frames.</small></span></label>
+  <div class="head"><h2>pixiv</h2></div>
+  <label class="check"><input type="checkbox" id="convertPixivAnimations"> <span>save pixiv animations as video <small>off saves a zip of the frames.</small></span></label>
 </section>
 
 <section class="files" data-site="pixiv">
-  <div class="head"><h2>Quality of Life</h2></div>
-  <label class="check"><input type="checkbox" id="dimAi"> <span>Dim AI works <small>Works marked as AI-generated. Point at one to see it normally.</small></span></label>
+  <div class="head"><h2>quality of life</h2></div>
+  <label class="check"><input type="checkbox" id="dimAi"> <span>dim ai works <small>works marked as ai-generated. point at one to see it normally.</small></span></label>
 </section>
 </main>
 <script src="defaults.js"></script>

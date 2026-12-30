@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "stipple",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "One-click original-quality downloads from booru sites, Pixiv, X, Nijie and Sankaku.",
   "minimum_chrome_version": "116",
   "icons": {

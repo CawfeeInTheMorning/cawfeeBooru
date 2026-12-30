@@ -4,7 +4,7 @@ let settings;
 let savedTimer;
 async function store() {
   await chrome.storage.local.set({ settings });
-  $('saved').textContent = 'Saved ✓';
+  $('saved').textContent = 'saved ✓';
   clearTimeout(savedTimer);
   savedTimer = setTimeout(() => { $('saved').textContent = ''; }, 1500);
 }
@@ -119,10 +119,10 @@ function show(typingIn) {
   for (const part of document.querySelectorAll('[data-group]')) {
     part.hidden = Boolean(site) && !SITE_GROUPS[part.dataset.group].includes(site);
   }
-  $('boorusTitle').textContent = site ? 'Quality of Life' : 'Quality of Life (boorus)';
+  $('boorusTitle').textContent = site ? 'quality of life' : 'quality of life (boorus)';
   $('open').hidden = !site; // "all sites" has no page to go to
   $('enabled').hidden = !site;
-  $('enabled').title = values.enabled ? 'Download button is on' : 'Download button is off';
+  $('enabled').title = values.enabled ? 'download button is on' : 'download button is off';
   $('nameField').hidden = site === 'twitter';
   $('ownNames').hidden = site !== 'twitter';
 
@@ -134,21 +134,21 @@ function show(typingIn) {
     $('siteTitle').textContent = title;
     if (site) {
       $('open').href = `https://${SITE_LIST[site][1]}/`;
-      $('open').title = `Open ${title}`;
-      $('open').ariaLabel = `Open ${title}`;
+      $('open').title = `open ${title}`;
+      $('open').ariaLabel = `open ${title}`;
     }
   }
   for (const button of resets) {
     const names = button.dataset.reset.split(' ');
     const differs = (own) => names.some((name) => name in (own || {}));
-    button.textContent = site ? 'Match all sites' : 'Reset all sites';
+    button.textContent = site ? 'match all sites' : 'reset all';
     button.disabled = site
       ? !differs(sites[site])
       : !Object.values(sites).some(differs) && names.every((name) => settings[name] === DEFAULT_SETTINGS[name]);
   }
   const changed = Object.keys(sites).filter(hasOwnValues).length;
   $('note').textContent = !site && changed
-    ? `${changed === 1 ? '1 site has its' : `${changed} sites have their`} own values (•). A change here replaces that value on every site.`
+    ? `${changed === 1 ? '1 site has its' : `${changed} sites have their`} own values (•). a change here replaces that value on every site.`
     : '';
 }
 
