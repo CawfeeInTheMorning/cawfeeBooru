@@ -16,6 +16,9 @@ const DEFAULT_SETTINGS = {
   hidePremium: false,
   hideCalls: false,
   hideAds: false,
+  hideStudio: false,
+  hideArticles: false,
+  hideMoney: false,
   hideLogo: false,
   hideHappening: false,
   hideWhoToFollow: false,
@@ -23,6 +26,7 @@ const DEFAULT_SETTINGS = {
   hideOffers: false,
   hidePremiumPopup: false,
   homeFollowing: false,
+  renameHistory: false, // x's history tab is called bookmarks again
   // reddit: open pictures without reddit's page around them, and parts to hide.
   directImages: false,
   hideGames: false,
@@ -43,7 +47,9 @@ const DEFAULT_SETTINGS = {
   hideSuggested: false,
   // off hides the download button. the menu only offers this for single sites.
   enabled: true,
-  // where the button sits (pixels right and down from its usual spot) and its size (percent).
+  // the corner of the image the button sits in: top-right, top-left, bottom-left or bottom-right.
+  corner: 'top-right',
+  // how far it is moved from there (pixels right and down) and its size (percent).
   x: 0,
   y: 0,
   scale: 100,

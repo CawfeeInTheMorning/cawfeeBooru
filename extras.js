@@ -23,6 +23,10 @@
       hidePremium: tab('="/i/premium', '^="/i/premium?', '^="/i/premium_sign_up'),
       hideCalls: tab('="/i/calls', '^="/i/calls?'),
       hideAds: tab('^="https://ads.x.com', '^="https://ads.twitter.com'),
+      hideStudio: tab('$="/creators/studio', '*="/creators/studio?', '*="/creators/studio/'),
+      // the whole link, because profiles have an articles tab of their own.
+      hideArticles: tab('="/compose/articles', '^="/compose/articles?', '^="/compose/articles/'),
+      hideMoney: tab('="/i/money', '^="/i/money?', '^="/i/money/', '^="https://money.x.com'),
       // the logo links to the home page like the home tab does, but only the logo has this drawing.
       // the second one is for x's older layout.
       hideLogo: 'a[href="/home"]:has(svg[viewBox="0 0 240 240"]), header h1 a[href="/home"]',
@@ -101,6 +105,29 @@
       /^(What[’']s happening|Trends for you|Trending now|Today[’']s News)$/i],
     hideWhoToFollow: ['follow', 'a[href^="/i/connect_people"]', /^(Who to follow|You might like)$/i],
   };
+  const COLUMN = ':is(main ~ aside, [data-testid="sidebarColumn"])';
+  const isFrame = (el) => parseFloat(getComputedStyle(el).borderTopLeftRadius) >= 8;
+  // whether a rounded frame in the right column is this box, and nothing else besides.
+  function isBox(el, [name, links, title]) {
+    const has = (part) => Boolean(el.querySelector(part));
+    const text = el.textContent.trim();
+    // the title is followed by the rest of the text here, so only the start has to fit.
+    const starts = new RegExp(title.source.replace(/\$$/, ''), 'i').test(text);
+    return isFrame(el) && (starts || has(links)) && !has('article, nav, input') &&
+      !Object.values(BOXES).some(([other, its]) => other !== name && has(its));
+  }
+  // x's stories and people can have titles of their own, so the frame says where a box ends.
+  function findFrames(box) {
+    const frames = new Set();
+    for (const start of document.querySelectorAll(`${COLUMN} :is(a[href], button)`)) {
+      let frame = null;
+      for (let el = start; el && !el.matches(COLUMN); el = el.parentElement) {
+        if (el.offsetWidth >= 250 && el.offsetWidth <= 450 && isBox(el, box)) frame = el; // the outermost one counts
+      }
+      if (frame) frames.add(frame);
+    }
+    return frames;
+  }
   const holdsMore = (box) => box.querySelectorAll('h2').length > 1; // more than one box, while they load
   function findBoxes([, links, title]) {
     const titles = [...document.querySelectorAll('h1, h2, h3')].filter((el) => title.test(el.textContent.trim()));
@@ -120,7 +147,6 @@
 
   // the cards for live shows and for x's own offers (grok, premium) in the right column. these
   // are found by their rounded frame, and told apart by where their links go.
-  const COLUMN = ':is(main ~ aside, [data-testid="sidebarColumn"])';
   const LIVE = 'a[href^="/i/spaces/"], a[href^="/i/broadcasts/"]';
   const OTHER = 'a[href^="/explore"], a[href^="/i/connect_people"], a[href^="/search"], a[href*="/status/"], [data-testid="trend"], article, nav, input';
   const isProfile = (link) => /^\/\w{1,15}\/?$/.test(link.getAttribute('href'));
@@ -137,7 +163,7 @@
       let card = null;
       for (let el = start; el && !el.matches(COLUMN); el = el.parentElement) {
         if (el.offsetWidth < 250 || el.offsetWidth > 450 || el.offsetHeight < 90) continue;
-        if (parseFloat(getComputedStyle(el).borderTopLeftRadius) >= 8) card = el; // the outermost one counts
+        if (isFrame(el)) card = el; // the outermost one counts
       }
       if (card) cards.add(card);
     }
@@ -202,11 +228,37 @@
     if (chosen?.getAttribute('aria-selected') !== 'true') following.click();
   }
 
+  // the history tab opens on bookmarks, so only its name has to change. the words themselves
+  // are swapped, not the parts around them, so the page does not notice.
+  const renamed = new Set(); // what was changed, to put it back when switched off
+  function renameHistory() {
+    if (settings.renameHistory) {
+      for (const link of document.querySelectorAll(`${places} a[href]`)) {
+        if (!/^\/(i\/)?(history|bookmarks)\b/.test(link.getAttribute('href'))) continue;
+        const words = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+        const names = ['aria-label', 'title'].flatMap((name) => link.getAttributeNode(name) || []);
+        while (words.nextNode()) names.push(words.currentNode);
+        for (const name of names) {
+          if (name.nodeValue.trim() !== 'History') continue;
+          name.nodeValue = 'Bookmarks';
+          renamed.add(name);
+        }
+      }
+    }
+    for (const name of renamed) {
+      const inPage = (name.ownerElement || name).isConnected;
+      if (inPage && settings.renameHistory) continue;
+      if (inPage && name.nodeValue === 'Bookmarks') name.nodeValue = 'History';
+      renamed.delete(name);
+    }
+  }
+
   function tidyX() {
     for (const [name, box] of Object.entries(BOXES)) {
       // a hidden box has no width, so keep the ones already found.
-      const known = [...document.querySelectorAll(`[data-stipple-box="${box[0]}"]`)].filter((el) => !holdsMore(el));
-      mark('data-stipple-box', settings[name] ? [...known, ...findBoxes(box)] : [], box[0]);
+      const known = [...document.querySelectorAll(`[data-stipple-box="${box[0]}"]`)]
+        .filter((el) => !holdsMore(el) || isBox(el, box));
+      mark('data-stipple-box', settings[name] ? [...known, ...findBoxes(box), ...findFrames(box)] : [], box[0]);
     }
     const cards = settings.hideLive || settings.hideOffers ? findCards() : [];
     for (const [name, [kind, fits]] of Object.entries(CARDS)) {
@@ -214,6 +266,7 @@
       mark('data-stipple-card', settings[name] ? [...known, ...cards].filter(fits) : [], kind);
     }
     if (settings.homeFollowing) openFollowing();
+    renameHistory();
     closeOffers();
   }
 

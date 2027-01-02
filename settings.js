@@ -27,10 +27,10 @@ const sliders = ['x', 'y', 'scale'].map((name) => ({
   name, number: $(name), range: document.querySelector(`[data-for=${name}]`),
 }));
 const fields = [
-  'filename', 'useFolders', 'folder', 'convertPixivAnimations', 'enabled',
+  'corner', 'filename', 'useFolders', 'folder', 'convertPixivAnimations', 'enabled',
   'imageSize', 'dimDownloaded', 'rememberVolume', 'arrowKeys',
-  'realGifs', 'hideGrok', 'hidePremium', 'hideCalls', 'hideAds', 'hideLogo',
-  'hideHappening', 'hideWhoToFollow', 'hideLive', 'hideOffers', 'hidePremiumPopup', 'homeFollowing',
+  'realGifs', 'hideGrok', 'hidePremium', 'hideCalls', 'hideAds', 'hideStudio', 'hideArticles', 'hideMoney', 'hideLogo',
+  'hideHappening', 'hideWhoToFollow', 'hideLive', 'hideOffers', 'hidePremiumPopup', 'homeFollowing', 'renameHistory',
   'directImages', 'hideGames', 'hideExplore', 'hideNews', 'hidePopular', 'hideAnswers',
   'hideRedditPremium', 'hideTrending', 'hideRecentCommunities', 'hideCustomFeeds', 'hideRecentPosts',
   'dimAi', 'dimShopping', 'hidePatreonSidebar', 'autoLoadMore', 'hideSuggested',

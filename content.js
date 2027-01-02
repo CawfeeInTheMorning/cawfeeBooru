@@ -275,24 +275,59 @@
     return answer;
   }
   const pictureKey = (url) => /([^/?]+?)(?:\.\w+)?(?:\?|$)/.exec(url)?.[1];
+  const isShown = (el) => {
+    const { width, height } = el.getBoundingClientRect();
+    return width >= 40 && height >= 40 && el.checkVisibility({ visibilityProperty: true });
+  };
+  // whether the middle of one thing lies within another.
+  function covers(over, under) {
+    const area = over.getBoundingClientRect();
+    const { left, top, width, height } = under.getBoundingClientRect();
+    const [x, y] = [left + width / 2, top + height / 2];
+    return x > area.left && x < area.right && y > area.top && y < area.bottom;
+  }
+  function onlyVideoPost(area) {
+    const links = [...area.querySelectorAll('a[href*="/status/"]')];
+    // a post opened over the page does not always link to itself.
+    const own = area.matches('[role="dialog"]') ? [location.href] : [];
+    const ids = new Set([...links.map((link) => link.href), ...own]
+      .map((url) => /\/status\/(\d+)/.exec(url)?.[1]).filter(Boolean));
+    const withVideo = [...ids].filter((id) => askPage(`post ${id}`)?.media.some((item) => item.video_info));
+    return withVideo.length === 1 ? withVideo[0] : null;
+  }
   const twitter = {
     // posts can hold several pictures and quote each other, so instead of looking at
     // links, every picture and video is matched to the post it belongs to.
     find() {
       const found = [];
-      const seen = 'img[src*="pbs.twimg.com/"], video[poster*="pbs.twimg.com/"]';
+      const unnamed = []; // videos that do not say which still picture is theirs
+      // some stills are not pictures but the background of a box.
+      const seen = 'img[src*="pbs.twimg.com/"], video, [style*="_video_thumb/"]';
       for (const image of document.querySelectorAll(seen)) {
-        const name = pictureKey(image.poster || image.src);
+        const link = image.closest('article, [role="dialog"], li') || image.parentElement;
+        const isVideo = image.tagName === 'VIDEO';
+        // x keeps a video hidden behind its still picture until it plays.
+        if (isVideo && !isShown(image)) continue;
+        const name = pictureKey(image.poster || (isVideo ? '' : image.src || image.style.backgroundImage.split('"')[1]));
         const id = name && askPage(`owner ${name}`);
-        const area = image.closest('article, [role="dialog"], li') || image.parentElement;
-        if (id) found.push({ id, image, link: area });
+        if (id) found.push({ id, image, link, name });
+        else if (isVideo) unnamed.push({ image, link });
       }
-      // a video and its still picture sit on top of each other: keep only the video.
-      const videos = found.filter(({ image }) => image.tagName === 'VIDEO');
-      return found.filter(({ id, image, link }) =>
-        image.tagName === 'VIDEO' ||
-        !videos.some((video) => video.id === id && video.link === link &&
-          pictureKey(video.image.poster) === pictureKey(image.src)));
+      // those belong to the still picture they cover, or else to the only post with a video here.
+      for (const { image, link } of unnamed) {
+        const still = found.find((item) => item.link === link && covers(image, item.image));
+        const id = still?.id || onlyVideoPost(link);
+        if (id) found.push({ id, image, link, name: still?.name });
+      }
+      // a video, its still picture and a background sit on top of each other: keep only one.
+      const rank = ({ image }) => ['VIDEO', 'IMG'].indexOf(image.tagName) + 1 || 3;
+      const kept = [];
+      for (const item of found.sort((a, b) => rank(a) - rank(b))) {
+        const isCopy = rank(item) > 1 && kept.some(({ id, image, link, name }) =>
+          rank({ image }) < rank(item) && id === item.id && link === item.link && name === item.name);
+        if (!isCopy) kept.push(item);
+      }
+      return kept;
     },
     async get(id) {
       const post = askPage(`post ${id}`);
@@ -1179,8 +1214,13 @@ const hentaienvy = {
     @media (prefers-reduced-motion: reduce) { #page.done .words { transition: none; } }
     .thumb { min-width: 30px; height: 30px; padding: 0 7px; }
     /* grows from the corner of the image. --scale comes from the settings. */
-    .thumb { transform: scale(var(--scale)); transform-origin: 0 0; }
-    .right { transform: translateX(-100%) scale(var(--scale)); transform-origin: 100% 0; }
+    #page, .thumb {
+      transform: translate(calc(var(--right) * -100%), calc(var(--bottom) * -100%)) scale(var(--scale));
+      transform-origin: calc(var(--right) * 100%) calc(var(--bottom) * 100%);
+      --right: 0; --bottom: 0;
+    }
+    #page.right, .right { --right: 1; }
+    #page.bottom, .bottom { --bottom: 1; }
     /* while its menu is open, the button has turned into the menu. */
     button.anchor { visibility: hidden; }
     .menu {
@@ -1231,9 +1271,16 @@ const hentaienvy = {
   // this site's own button position and size, from the settings.
   let shift;
   let scale;
+  let bottom; // which corner the buttons sit in
+  let left;
+  let thumbsLeft;
   function readButtonSettings() {
     shift = { x: settings.x, y: settings.y };
     scale = settings.scale / 100;
+    bottom = settings.corner.startsWith('bottom');
+    left = settings.corner.endsWith('left');
+    // pixiv has its page count and heart on the right side of thumbnails, so stay on the left there.
+    thumbsLeft = left || siteName === 'pixiv';
     host.style.setProperty('--scale', scale);
   }
   readButtonSettings();
@@ -1297,7 +1344,6 @@ const hentaienvy = {
   }
   const pageButton = makeButton();
   pageButton.id = 'page';
-  pageButton.className = 'right';
   const toastBox = document.createElement('div');
   toastBox.id = 'toast';
   toastBox.hidden = true;
@@ -1487,7 +1533,8 @@ const hentaienvy = {
     all.focus({ preventScroll: true });
   }
 
-  // keeps the menu over its button, stretching upwards if there is no room below.
+  // keeps the menu over its button, stretching upwards from a bottom corner or if there is
+  // no room below.
   function placeMenu() {
     if (!menu) return;
     const { element, button, id, width, height } = menu;
@@ -1502,7 +1549,8 @@ const hentaienvy = {
     const alignRight = button.classList.contains('right');
     const wanted = alignRight ? box.right - width : box.left;
     const left = Math.max(8, Math.min(wanted, viewWidth - width - 8));
-    menu.up ??= box.top + height > window.innerHeight && box.bottom - height > 0;
+    const roomAbove = box.bottom - height > 0;
+    menu.up ??= roomAbove && (button.classList.contains('bottom') || box.top + height > window.innerHeight);
     const top = menu.up ? box.bottom - height : box.top;
     element.style.position = position;
     element.style.left = `${left - origin.left}px`;
@@ -1644,8 +1692,6 @@ const hentaienvy = {
     button.title = done ? 'Already downloaded. Click to download again.' : 'Download original';
   }
 
-  // pixiv shows its page count in the top right of thumbnails, so use the left there.
-  const thumbsOnLeft = siteName === 'pixiv';
   const thumbs = new Map(); // thumbnail element -> { link, button }
   let mainMedia = null;
   let mainRadius = 0;
@@ -1719,16 +1765,18 @@ const hentaienvy = {
   // how round the image looks at the corner its button sits in. the rounding may come from
   // the image itself or from a box around it that cuts its corners off or outlines them.
   // that box can be far up: x wraps its videos in many layers.
-  function cornerRadius(image, side) {
+  function cornerRadius(image, onLeft) {
+    const [edge, side] = [bottom ? 'bottom' : 'top', onLeft ? 'left' : 'right'];
+    const name = `border${bottom ? 'Bottom' : 'Top'}${onLeft ? 'Left' : 'Right'}Radius`;
     const box = shownBox(image);
     let radius = 0;
     for (let el = image; el && el !== document.body; el = el.parentElement) {
       const style = getComputedStyle(el);
-      const value = style[side === 'left' ? 'borderTopLeftRadius' : 'borderTopRightRadius'];
+      const value = style[name];
       if (!parseFloat(value)) continue;
       if (el === image || style.overflowX !== 'visible' || parseFloat(style.borderTopWidth)) {
         const area = el.getBoundingClientRect();
-        if (Math.abs(area[side] - box[side]) <= 2 && Math.abs(area.top - box.top) <= 2) {
+        if (Math.abs(area[side] - box[side]) <= 2 && Math.abs(area[edge] - box[edge]) <= 2) {
           const size = Math.min(area.width, area.height);
           const own = value.split(' ')[0];
           const px = own.endsWith('%') ? (parseFloat(own) / 100) * size : parseFloat(own);
@@ -1741,9 +1789,11 @@ const hentaienvy = {
 
   // follows a rounded corner: rounds the button's own corner to run alongside it, and moves
   // the button inwards when the corner is too round for that. returns the distance to keep.
-  function matchCorner(button, radius, side, gap) {
+  function matchCorner(button, radius, onLeft, gap) {
     const own = Math.min(Math.max(0, radius - gap), 10 * scale); // more would cut into the loading bar
-    button.style.borderRadius = side === 'left' ? `${own / scale}px 0 0 0` : `0 ${own / scale}px 0 0`;
+    const corners = [0, 0, 0, 0]; // clockwise from the top left
+    corners[bottom ? (onLeft ? 3 : 2) : (onLeft ? 0 : 1)] = `${own / scale}px`;
+    button.style.borderRadius = corners.join(' ');
     return Math.max(gap, Math.ceil(radius - own - (radius - gap - own) / Math.SQRT2));
   }
 
@@ -1850,6 +1900,11 @@ const hentaienvy = {
     goTo(way);
   });
 
+  function setCorner(button, onLeft) {
+    button.classList.toggle('right', !onLeft);
+    button.classList.toggle('bottom', bottom);
+  }
+
   // look for new or removed images.
   function scan() {
     if (!host.isConnected) document.documentElement.append(host);
@@ -1860,8 +1915,9 @@ const hentaienvy = {
     findHeaders();
     for (const header of headers.keys()) headers.set(header, layerOf(header));
     pageButton.dataset.post = pageId || '';
+    setCorner(pageButton, left);
     mainMedia = pageId ? findMainMedia(pageId) : null;
-    mainRadius = mainMedia ? cornerRadius(mainMedia, 'right') : 0;
+    mainRadius = mainMedia ? cornerRadius(mainMedia, left) : 0;
     mainLayer = mainMedia ? layerOf(mainMedia) : 0;
 
     const found = new Set();
@@ -1873,12 +1929,13 @@ const hentaienvy = {
       let thumb = thumbs.get(image);
       if (!thumb) {
         thumb = { button: makeButton() };
-        thumb.button.className = thumbsOnLeft ? 'thumb' : 'thumb right';
+        thumb.button.className = 'thumb';
         thumbs.set(image, thumb);
       }
       thumb.link = link;
       thumb.layer = layerOf(image);
-      thumb.radius = cornerRadius(image, thumbsOnLeft ? 'left' : 'right');
+      thumb.radius = cornerRadius(image, thumbsLeft);
+      setCorner(thumb.button, thumbsLeft);
       thumb.button.dataset.post = id;
     }
     for (const [image, { button }] of thumbs) {
@@ -2033,22 +2090,26 @@ const hentaienvy = {
     const keepIn = (x, button) =>
       Math.min(x, button.classList.contains('right') ? viewWidth : viewWidth - button.offsetWidth * scale);
 
+    // buttons in a bottom corner are placed by their bottom edge.
+    const topOf = (y, button) => (bottom ? y - button.offsetHeight * scale : y);
+
     for (const [image, thumb] of thumbs) {
       const { link, button, radius } = thumb;
       const box = shownBox(image);
-      const inset = matchCorner(button, radius, thumbsOnLeft ? 'left' : 'right', 4);
-      const x = thumbsOnLeft ? box.left + inset : box.right - inset;
-      const y = box.top + inset;
+      const inset = matchCorner(button, radius, thumbsLeft, 4);
+      const x = thumbsLeft ? box.left + inset : box.right - inset;
+      const y = bottom ? box.bottom - inset : box.top + inset;
+      const seen = { x: thumbsLeft ? x + 12 : x - 12, y: bottom ? y - 12 : y + 12 }; // a spot under the button
       const visible =
         box.width >= 40 && box.height >= 40 && box.bottom > 0 && box.top < viewHeight &&
         // keep an open menu's button steady even if something passes over it.
-        (menu?.button === button || cornerVisible(link, image, thumbsOnLeft ? x + 12 : x - 12, Math.min(Math.max(y + 12, 1), viewHeight - 1)));
+        (menu?.button === button || cornerVisible(link, image, seen.x, Math.min(Math.max(seen.y, 1), viewHeight - 1)));
       const pinned = staysPut(image, thumb, box.top);
       const from = pinned ? { left: 0, top: 0 } : origin;
       const layer = layerFor(image, thumb.layer);
       const half = (button.offsetWidth * scale) / 2;
       const covered = visible && layer === null
-        ? coveredBy(image, x + shift.x + (thumbsOnLeft ? half : -half), y + shift.y, button.offsetHeight * scale) : 0;
+        ? coveredBy(image, x + shift.x + (thumbsLeft ? half : -half), topOf(y + shift.y, button), button.offsetHeight * scale) : 0;
       moves.push([button, visible, pinned, keepIn(x + shift.x, button) - from.left, y + shift.y - from.top, layer, covered]);
     }
     for (const [button, visible, pinned, x, y, layer, covered] of moves) {
@@ -2066,22 +2127,24 @@ const hentaienvy = {
       // no image found (yet): fall back to the corner of the window.
       putInLayer(pageButton, TOP_LAYER, 0);
       pageButton.style.position = 'fixed';
-      pageButton.style.left = `${keepIn(viewWidth - 20 + shift.x, pageButton)}px`;
-      pageButton.style.top = `${70 + shift.y}px`;
+      pageButton.style.left = `${keepIn((left ? 20 : viewWidth - 20) + shift.x, pageButton)}px`;
+      pageButton.style.top = `${(bottom ? viewHeight - 20 : 70) + shift.y}px`;
       return;
     }
     // only next to the image's real corner, not when that is off to the side.
-    const atCorner = box.right <= viewWidth;
-    const inset = matchCorner(pageButton, atCorner ? mainRadius : 0, 'right', 8);
-    const x = keepIn(Math.min(box.right, viewWidth) - inset + shift.x, pageButton);
+    const atCorner = left ? box.left >= 0 : box.right <= viewWidth;
+    const inset = matchCorner(pageButton, atCorner ? mainRadius : 0, left, 8);
+    const side = left ? Math.max(box.left, 0) + inset : Math.min(box.right, viewWidth) - inset;
+    const x = keepIn(side + shift.x, pageButton);
     // it scrolls along with the image, and slides under the site's header like the image does.
-    const y = box.top + inset + shift.y;
+    const y = (bottom ? box.bottom - inset : box.top + inset) + shift.y;
     pageButton.style.position = 'absolute';
     pageButton.style.left = `${x - origin.left}px`;
     pageButton.style.top = `${y - origin.top}px`;
     const layer = layerFor(mainMedia, mainLayer);
+    const half = (pageButton.offsetWidth * scale) / 2;
     putInLayer(pageButton, layer, layer === null
-      ? coveredBy(mainMedia, x - (pageButton.offsetWidth * scale) / 2, y, pageButton.offsetHeight * scale) : 0);
+      ? coveredBy(mainMedia, x + (left ? half : -half), topOf(y, pageButton), pageButton.offsetHeight * scale) : 0);
   }
 
   let placeQueued = false;

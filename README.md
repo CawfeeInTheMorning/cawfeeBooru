@@ -14,7 +14,7 @@ i made it for myself because the script i was using broke, lmao
 - opens a small menu on posts with more than one image, so you can save them all or just pick one
 - turns pixiv animations into `.webm` videos, and x gifs back into real `.gif` files if you want
 - has quality of life switches for some sites, all off until you want them (list below)
-- lets you change file names, sort into folders, and move or resize the button, for every site at once or one at a time
+- lets you change file names, sort into folders, pick which corner the button sits in, and move or resize it, for every site at once or one at a time
 
 ## supported sites
 
@@ -37,7 +37,7 @@ the subscription sites only work with what your own account can already open. lo
 find these in the settings after picking the site.
 
 - **boorus:** pick a size for the picture on a post (fit to screen, fit to width, or the full size original), dim posts you already downloaded, and remember the video volume. gelbooru, rule34.xxx, safebooru and zerochan also get arrow keys for previous and next
-- **x:** hide the grok, premium, calls and ads tabs, the logo, "what's happening", "who to follow", "live on x" and the grok and premium offers, block premium popups, and open home on "following"
+- **x:** hide the grok, premium, calls, ads, creator studio, articles and money tabs, the logo, "what's happening", "who to follow", "live on x" and the grok and premium offers, block premium popups, open home on "following", and call the history tab "bookmarks" again
 - **reddit:** open images directly instead of in reddit's viewer page, and hide games, explore, news, popular, ask / answers, premium, trending searches, recent communities, custom feeds and recent posts
 - **pixiv:** dim works marked as ai-generated
 - **pinterest:** dim shopping pins

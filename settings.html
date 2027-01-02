@@ -105,6 +105,8 @@
   .steps button { display: grid; place-items: center; padding: 0; color: var(--text); }
   .steps button:hover { background: var(--blue); color: #111; }
   .steps svg { width: 8px; height: 5px; fill: currentColor; }
+  .corner { display: grid; grid-template-columns: 58px 1fr; gap: 8px; align-items: center; }
+  .corner select { height: 30px; margin: 0; padding: 0 4px; }
   .slider span { color: var(--soft); font-size: 12px; }
   #note { margin: 4px 0 0; }
   #note:empty, [hidden] { display: none !important; }
@@ -138,7 +140,9 @@
 <p id="note"></p>
 
 <section>
-  <div class="head"><h2>button</h2><button type="button" data-reset="x y scale"></button></div>
+  <div class="head"><h2>button</h2><button type="button" data-reset="corner x y scale"></button></div>
+  <div class="corner"><label for="corner">corner</label><select id="corner"><option value="top-right">top right</option><option value="top-left">top left</option><option value="bottom-left">bottom left</option><option value="bottom-right">bottom right</option></select></div>
+  <small data-site="pixiv">thumbnails always use the left side, because pixiv has its page count and heart on the right.</small>
   <div class="slider"><label for="x">x offset</label><input type="range" data-for="x" min="-100" max="100" aria-label="x offset"><input type="number" id="x" min="-100" max="100"><div class="steps"><button type="button" tabindex="-1" data-step="1" aria-label="increase"><svg viewBox="0 0 8 5"><path d="M4 0 8 5H0Z"/></svg></button><button type="button" tabindex="-1" data-step="-1" aria-label="decrease"><svg viewBox="0 0 8 5"><path d="M0 0H8L4 5Z"/></svg></button></div><span>px</span></div>
   <div class="slider"><label for="y">y offset</label><input type="range" data-for="y" min="-100" max="100" aria-label="y offset"><input type="number" id="y" min="-100" max="100"><div class="steps"><button type="button" tabindex="-1" data-step="1" aria-label="increase"><svg viewBox="0 0 8 5"><path d="M4 0 8 5H0Z"/></svg></button><button type="button" tabindex="-1" data-step="-1" aria-label="decrease"><svg viewBox="0 0 8 5"><path d="M0 0H8L4 5Z"/></svg></button></div><span>px</span></div>
   <div class="slider"><label for="scale">size</label><input type="range" data-for="scale" min="50" max="200" step="5" aria-label="size"><input type="number" id="scale" min="50" max="200"><div class="steps"><button type="button" tabindex="-1" data-step="1" aria-label="increase"><svg viewBox="0 0 8 5"><path d="M4 0 8 5H0Z"/></svg></button><button type="button" tabindex="-1" data-step="-1" aria-label="decrease"><svg viewBox="0 0 8 5"><path d="M0 0H8L4 5Z"/></svg></button></div><span>%</span></div>
@@ -165,6 +169,9 @@
     <label class="check"><input type="checkbox" id="hidePremium"> <span>hide premium tab</span></label>
     <label class="check"><input type="checkbox" id="hideCalls"> <span>hide calls tab</span></label>
     <label class="check"><input type="checkbox" id="hideAds"> <span>hide ads tab</span></label>
+    <label class="check"><input type="checkbox" id="hideStudio"> <span>hide creator studio tab</span></label>
+    <label class="check"><input type="checkbox" id="hideArticles"> <span>hide articles tab</span></label>
+    <label class="check"><input type="checkbox" id="hideMoney"> <span>hide money tab</span></label>
     <label class="check"><input type="checkbox" id="hideLogo"> <span>hide x logo</span></label>
     <label class="check"><input type="checkbox" id="hideHappening"> <span>hide what’s happening</span></label>
     <label class="check"><input type="checkbox" id="hideWhoToFollow"> <span>hide who to follow</span></label>
@@ -173,6 +180,7 @@
     <label class="check"><input type="checkbox" id="hidePremiumPopup"> <span>block premium popups</span></label>
   </div>
   <label class="check"><input type="checkbox" id="homeFollowing"> <span>open home on following</span></label>
+  <label class="check"><input type="checkbox" id="renameHistory"> <span>replace history with bookmarks</span></label>
 </section>
 
 <section class="files" data-group="boorus">
